@@ -72,6 +72,13 @@ function run(bin, args) {
 if (task === "build") {
   run("tsc", ["--noEmit"]);
   run("vite", ["build"]);
+  // The service worker needs the hashed asset names, so stamp it after vite.
+  const stamp = spawnSync(process.execPath, [path.join(WORK, "scripts", "sw-manifest.mjs")], {
+    cwd: WORK,
+    stdio: "inherit",
+    env: { ...process.env, npm_config_cache: CACHE },
+  });
+  if (stamp.status !== 0) process.exit(stamp.status ?? 1);
 } else {
   const [bin, ...args] = TASKS[task];
   run(bin, args);

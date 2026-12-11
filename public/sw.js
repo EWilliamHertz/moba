@@ -3,10 +3,15 @@
  *
  * The shell opens offline, hashed build assets are cached first and refreshed
  * in the background. Firebase calls, the arena WebSocket and media range
- * requests are never touched, and the large GLB/WAV payloads stay out of the
+ * requests are never touched, and the large GLB/MP3 payloads stay out of the
  * cache so Safari does not evict the whole site.
+ *
+ * `BUILD` is filled by scripts/sw-manifest.mjs after `vite build`, so the first
+ * visit stores the hashed script and stylesheet too and a later offline open
+ * still boots a playable client.
  */
 const CACHE = "glimmerfall-shell-v1";
+const BUILD = [];
 const MAX_ASSETS = 120;
 const SHELL = [
   "/",
@@ -21,7 +26,7 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(CACHE)
-      .then((cache) => cache.addAll(SHELL))
+      .then((cache) => cache.addAll([...SHELL, ...BUILD]))
       .catch(() => undefined)
       .then(() => self.skipWaiting()),
   );
