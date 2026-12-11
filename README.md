@@ -14,8 +14,8 @@ the same one the TCG and the other Glimmerfall sites use:
 - **Google** through a popup.
 - **Email and password**, where the address must be verified before the lane
   opens. Verification mails and resends are handled by Firebase Auth.
-- **Resonance name** — saved as the Firebase `displayName` and drawn above your
-  Entity in the lane.
+- **Resonance name** — claimed in Firestore and kept unique across accounts, then
+  drawn above your Entity in the lane. Guests keep a device-only name.
 - **Play offline** exists so the arena still opens without an account; it saves
   nothing.
 
@@ -102,17 +102,18 @@ counts and a fogged minimap with all three lanes.
 
 ## Music
 
-Three Google Flow tracks loop in the client, straight from `public/`:
+Nine Google Flow MP3s (about 24 MB) sit in `public/` and rotate per screen. Each
+rotation is shuffled and never repeats the same track twice in a row:
 
-| Screen | Track |
+| Screen | Tracks |
 | --- | --- |
-| Lobby | `Before the Road.wav` |
-| Entity select | `The Choosing.wav` |
-| Battle, menu and result | `The Sundered Road.wav` |
+| Lobby | Before the Road · Lantern Ward · The Long Quiet |
+| Entity select | The Choosing · Names in Ash · The Constellation |
+| Battle, menu and result | The Sundered Road · Gold and Violet · Nexus Breach |
 
-Mute and volume live in the Esc menu and persist in `localStorage`. Browsers
-only start audio after a gesture, so the loop begins with the click that enters
-the lobby.
+Mute, track choice and volume live in the music dock and the Esc menu, and
+persist in `localStorage`. Browsers only start audio after a gesture, so the
+rotation begins with the click that enters the lobby.
 
 ## Install on an iPad
 
@@ -136,18 +137,20 @@ is the transport an authoritative room loop will plug into, and the lobby footer
 shows whether it is reachable.
 
 ```bash
-ORACLE_KEY=~/.ssh/id_rsa ./scripts/deploy-arena.sh
+ORACLE_HOST=ubuntu@example.com ORACLE_KEY=~/.ssh/id_rsa \
+  ARENA_DOMAIN=arena.example.com ./scripts/deploy-arena.sh
 ```
 
 That rebuilds the client with `VITE_ARENA_SERVER`, ships it and the server to
 `/opt/glimmerfall-arena`, installs `ws`, writes the systemd unit and the Caddy
-site, reloads Caddy and checks `/health`. The current host is
-<https://arena.79-76-40-148.sslip.io>.
+site, reloads Caddy and checks `/health`. The script reads the host, the key and
+the domain from `ORACLE_HOST`, `ORACLE_KEY` and `ARENA_DOMAIN`, and stops with a
+clear message when one is missing.
 
 ## Checks
 
 ```bash
-npm test         # 26 simulation and name tests
+npm test         # 111 tests in 8 files: simulation, names, modes, friends
 npm run build    # tsc --noEmit, then vite build
 npm run dev      # http://localhost:5180
 ```
@@ -174,11 +177,13 @@ tested separately.
 src/game/config.ts     three-lane map, tower/nexus/minion stats, wave and XP tuning
 src/game/math.ts       x/z vectors, steering, segment distance
 src/game/name.ts       resonance-name validation
-src/game/heroes.ts     the four Entities, ranks, Rite gates, ability scaling
+src/game/entities.ts   the four Entities, ranks, Rite gates, ability scaling
+src/game/items.ts      the armory: foundations, ascensions and draughts
+src/ui/Shop.tsx        the armory screen
 src/game/sim.ts        Entities, orders, abilities, minions, towers, AI, victory
 src/render/models.ts   procedural Entities, minions, towers, Nexus, plates, bars
 src/render/scene.ts    three lanes, camera, picking, aim preview, effects
-src/audio/music.ts     the three looping tracks, mute and volume
+src/audio/music.ts     the nine-track rotation, clock, mute and volume
 src/ui/EntryGate.tsx   Firebase sign-in, verification and resonance selection
 src/net/auth.ts        Firebase Auth wrapper for the shared project
 src/App.tsx            input, game loop, HUD, minimap, menu, overlays
@@ -188,12 +193,25 @@ src/index.css          the Glimmerfall interface
 ## Limits, honestly
 
 - **Single player, bots only.** There is no matchmaking, room code or second
-  human, so a "vote" is yours alone and pause timing is local.
-- **No items, shop or jungle.** Progression is XP, ability points and levels.
-- **Resonance names are not unique.** Firebase's `displayName` has no
-  uniqueness constraint; claiming one would need a Firestore collection and
-  rules.
-- **Procedural art.** Entities are built from primitives in the Glimmerfall
-  palette (Solari gold, Umbri violet) — no card art or 3D assets are used.
-- **The music ships as large WAVs.** The three Flow exports total about 100 MB;
-  convert them to MP3/OGG before serving the arena publicly.
+  human in a lane. Friends, requests and chat are a social layer beside the
+  game; a party invite does not start a shared match, so in a bot match your
+  "vote" carries and pause timing is local.
+- **No saved match record.** Kills and objectives show on the result screen, but
+  wins and losses are not written to the account yet.
+- **Names are unique among accounts.** A resonance is claimed in Firestore
+  (`resonances/{uid}` plus `resonanceIndex/{nameLower}`) inside a transaction, so
+  two accounts cannot hold the same name. A guest keeps a device-only name that
+  is not reserved for them.
+- **Card art and rigged models.** The chooser uses the card art, and each Entity
+  has a rigged GLB in `public/models/entities/` with a primitive fallback when a
+  model fails to load.
+- **No touch camera yet.** The lane wants a mouse and a keyboard; see the iPad
+  section above.
+
+## Licence and credits
+
+The code is MIT; see [LICENSE](LICENSE). The art, the 3D models and the music are
+not covered by that licence. Their sources and licences are listed in
+[public/art/CREDITS.md](public/art/CREDITS.md),
+[public/models/CREDITS.md](public/models/CREDITS.md) and
+[public/audio/CREDITS.md](public/audio/CREDITS.md).

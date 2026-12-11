@@ -6,6 +6,10 @@ server/node_modules
 env.local
 work/
 audio-source/
+# Art masters, including the Entity portrait archive that must not reach dist.
+art-source/
+# Firebase deploy cache, written by `firebase deploy`.
+.firebase/
 firebase-debug.log
 message*.txt
 IMG_*.jpeg

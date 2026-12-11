@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 interface Step {
   title: string;
@@ -13,8 +13,9 @@ interface Step {
 const STEPS: Step[] = [
   {
     title: "Walk the road",
-    body: "Click or right-click anywhere on the ground to move. Your Entity walks there and stops.",
-    tip: "Space recentres the camera on you. Wheel zooms, and pushing the pointer against a screen edge pans.",
+    body:
+      "Click or right-click anywhere on the ground to move. Your Entity walks there and stops. On a tablet, tap the ground.",
+    tip: "Space recentres the camera on you. Wheel or a two-finger pinch zooms, and pushing the pointer against a screen edge pans.",
   },
   {
     title: "Follow the minions",
@@ -33,7 +34,8 @@ const STEPS: Step[] = [
   },
   {
     title: "Cast a Flash",
-    body: "Press Q, W or E to arm the spell, then click to aim it. Right-click or Esc cancels the aim.",
+    body:
+      "Press Q, W or E to arm the spell, then click to aim it. Right-click, Esc or the Cancel button cancels the aim.",
     tip: "Alt-click a heal, guard or haste (or hold Alt with its key) to cast it on yourself. Quick cast fires instantly at the cursor.",
   },
   {
@@ -60,12 +62,57 @@ const STEPS: Step[] = [
 
 export function Tutorial({ onClose }: { onClose: () => void }) {
   const [index, setIndex] = useState(0);
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const restoreRef = useRef<Element | null>(null);
   const step = STEPS[index];
   const last = index === STEPS.length - 1;
 
+  // The card covers the lane, so focus moves into it on open and returns to
+  // the control that opened it. Escape closes the panel instead of pausing.
+  useEffect(() => {
+    restoreRef.current = document.activeElement;
+    const card = cardRef.current;
+    const first = card?.querySelector<HTMLButtonElement>("button");
+    (first ?? card)?.focus();
+    return () => {
+      const restore = restoreRef.current as HTMLElement | null;
+      restore?.focus?.();
+    };
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const card = cardRef.current;
+      if (!card) return;
+      const focusable = card.querySelectorAll<HTMLElement>(
+        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+      );
+      if (focusable.length === 0) return;
+      const firstItem = focusable[0];
+      const lastItem = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey && (active === firstItem || active === card)) {
+        event.preventDefault();
+        lastItem.focus();
+      } else if (!event.shiftKey && active === lastItem) {
+        event.preventDefault();
+        firstItem.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [onClose]);
+
   return (
-    <div className="tutorial" role="dialog" aria-label="Tutorial">
-      <div className="tutorial-card">
+    <div className="tutorial" role="dialog" aria-modal="true" aria-label="Tutorial">
+      <div className="tutorial-card" ref={cardRef} tabIndex={-1}>
         <div className="tutorial-step">
           <span>
             Tutorial · {index + 1} / {STEPS.length}

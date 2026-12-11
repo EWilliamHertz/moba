@@ -149,7 +149,10 @@ service cloud.firestore {
         && resonanceExists(toUid)
         && resonanceExists(fromUid)
         && request.resource.data.keys().hasOnly(["name", "at"])
-        && isResonanceName(request.resource.data.name);
+        && isResonanceName(request.resource.data.name)
+        // The stamp must come from the server, so a client cannot backdate a
+        // request to slip past the sender's own 30 second wait.
+        && request.resource.data.at == request.time;
 
       allow delete: if isSignedIn() && (isOwner(toUid) || isOwner(fromUid));
     }
@@ -166,6 +169,7 @@ service cloud.firestore {
         && resonanceExists(friendUid)
         && request.resource.data.keys().hasOnly(["name", "since"])
         && isResonanceName(request.resource.data.name)
+        && request.resource.data.since == request.time
         && (
           (isOwner(uid)
             && exists(/databases/$(database)/documents/friendRequests/$(uid)/incoming/$(friendUid)))
@@ -173,8 +177,54 @@ service cloud.firestore {
             && exists(/databases/$(database)/documents/friendRequests/$(friendUid)/incoming/$(uid)))
         );
 
+      // Presence: the uid named in the document path (the friend) may stamp
+      // only their own copy of the list, and only the lastSeen field.
+      allow update: if isSignedIn()
+        && request.auth.uid == friendUid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["lastSeen"]);
+
       // Either side can end the friendship, and both list documents are removed.
       allow delete: if isSignedIn() && (isOwner(uid) || isOwner(friendUid));
+    }
+
+    // ---------------------------------------------------------------------
+    // Arena chat and blocks.
+    // ---------------------------------------------------------------------
+
+    // One conversation per pair of accounts. Both uids sorted and joined by a
+    // double underscore, so each side builds the same document id.
+    match /chats/{chatId}/messages/{messageId} {
+      function isMember() {
+        return isSignedIn() && request.auth.uid in chatId.split("__");
+      }
+
+      allow read: if isMember() && chatId.split("__").size() == 2;
+
+      allow create: if isMember()
+        && chatId.split("__").size() == 2
+        && request.resource.data.keys().hasOnly(["from", "text", "at"])
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 240
+        && request.resource.data.at == request.time;
+
+      // A sent message is history: nobody edits or deletes it from a client.
+      allow update, delete: if false;
+    }
+
+    match /blocks/{uid}/list/{blockedUid} {
+      allow get, list: if isSignedIn() && isOwner(uid);
+
+      allow create, update: if isSignedIn()
+        && isOwner(uid)
+        && blockedUid != uid
+        && request.resource.data.keys().hasAll(["name", "at"])
+        && request.resource.data.keys().hasOnly(["name", "at"])
+        && isResonanceName(request.resource.data.name)
+        && request.resource.data.at == request.time;
+
+      allow delete: if isSignedIn() && isOwner(uid);
     }
   }
 }

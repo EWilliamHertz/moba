@@ -11,7 +11,6 @@ import {
   signInWithPopup,
   signInWithRedirect,
   signOut,
-  updateProfile,
   type Auth,
   type Unsubscribe,
   type User,
@@ -102,11 +101,6 @@ export async function resendVerification(user: User): Promise<void> {
 export async function refreshVerification(user: User): Promise<User | null> {
   await reload(user);
   return auth.currentUser;
-}
-
-export async function saveResonanceName(user: User, name: string): Promise<void> {
-  await updateProfile(user, { displayName: name });
-  await reload(user);
 }
 
 export async function signOutNow(): Promise<void> {

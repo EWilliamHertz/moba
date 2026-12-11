@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import { CONFIG, MAP, MAPS, applyMap, type MapId, xpToNext } from "./game/config";
 import {
   ABILITY_SLOTS,
@@ -39,7 +45,9 @@ import {
 import { SHOP_ITEM_BY_ID, shopItemIconUrl, type ShopItemId } from "./game/items";
 import { v2 } from "./game/math";
 import { SceneView, type SceneQuality } from "./render/scene";
-import { modelLoadState, subscribeModelLoad } from "./render/entityModels";
+import { modelLoadState, preloadEntityModels, subscribeModelLoad } from "./render/entityModels";
+import { addResult, loadHistory, type MatchResult } from "./game/history";
+import { recordMatch, subscribeMatchRecord, type MatchRecord } from "./net/stats";
 import { configureMusic, playScene, type MusicScene } from "./audio/music";
 import { configureSfx, playCue, playTowerShot } from "./audio/sfx";
 import { EntryGate, type Session } from "./ui/EntryGate";
@@ -62,7 +70,7 @@ import {
 import { keyLabel, type BindAction } from "./ui/keys";
 import { isTypingTarget } from "./ui/input";
 import { signOutNow } from "./net/auth";
-import { useSocial, type MatchOptions } from "./net/social";
+import { useSocial, type LobbyMode, type MatchOptions } from "./net/social";
 import { squadSizeFor } from "./net/modes";
 
 type Phase = "lobby" | "select" | "playing" | "paused" | "break" | "over";
@@ -222,6 +230,10 @@ interface Settings {
   quality: SceneQuality;
   /** Arena the next match opens on. */
   mapId: MapId;
+  /** Queue used last time, restored so the lobby opens on it. */
+  lastMode: LobbyMode;
+  /** Entity picked last time, restored in the choosing. */
+  lastEntity: EntityId;
   binds: Record<BindAction, string>;
   music: boolean;
   musicVolume: number;
@@ -232,10 +244,14 @@ interface Settings {
   combatText: boolean;
 }
 
+const LOBBY_MODE_IDS: LobbyMode[] = ["solo1v1", "solo", "duo", "practice", "custom", "aram"];
+
 const DEFAULT_SETTINGS: Settings = {
   quickCast: false,
   quality: "high",
   mapId: "sundered",
+  lastMode: "solo",
+  lastEntity: "vanguard",
   binds: { q: "KeyQ", w: "KeyW", e: "KeyE", r: "KeyR", attack: "KeyA", stop: "KeyS" },
   music: true,
   musicVolume: 0.35,
@@ -369,6 +385,15 @@ function loadSettings(): Settings {
       quality: parsed.quality === "toaster" ? "toaster" : "high",
       mapId:
         parsed.mapId && parsed.mapId in MAPS ? (parsed.mapId as MapId) : DEFAULT_SETTINGS.mapId,
+      lastMode:
+        typeof parsed.lastMode === "string" &&
+        LOBBY_MODE_IDS.includes(parsed.lastMode as LobbyMode)
+          ? (parsed.lastMode as LobbyMode)
+          : DEFAULT_SETTINGS.lastMode,
+      lastEntity:
+        parsed.lastEntity && parsed.lastEntity in ENTITIES
+          ? (parsed.lastEntity as EntityId)
+          : DEFAULT_SETTINGS.lastEntity,
       binds: { ...DEFAULT_SETTINGS.binds, ...(parsed.binds ?? {}) },
       music: typeof parsed.music === "boolean" ? parsed.music : DEFAULT_SETTINGS.music,
       musicVolume:
@@ -667,6 +692,8 @@ export default function App() {
   const [quitArmed, setQuitArmed] = useState(false);
   const [breakLeft, setBreakLeft] = useState(0);
   const [tutorial, setTutorial] = useState(restored?.tutorial ?? false);
+  const [history, setHistory] = useState<MatchResult[]>(() => loadHistory());
+  const [record, setRecord] = useState<MatchRecord | null>(null);
 
   const setPhase = (next: Phase) => {
     phaseRef.current = next;
@@ -710,15 +737,24 @@ export default function App() {
     // The snapshot is a one-shot mount restore.
   }, [restored]);
 
-  // Snapshot the lane every couple of seconds, and once more on the way out.
+  // Snapshot the lane every ten seconds, plus every way a tablet can hide the
+  // page: iOS Safari does not always fire `beforeunload` when an app is
+  // switched, so `pagehide` and a hidden document save too.
   useEffect(() => {
     if (!session) return;
     saveMatchNow();
-    const id = window.setInterval(saveMatchNow, 2500);
+    const id = window.setInterval(saveMatchNow, 10_000);
+    const onHide = () => {
+      if (document.visibilityState === "hidden") saveMatchNow();
+    };
     window.addEventListener("beforeunload", saveMatchNow);
+    window.addEventListener("pagehide", saveMatchNow);
+    document.addEventListener("visibilitychange", onHide);
     return () => {
       window.clearInterval(id);
       window.removeEventListener("beforeunload", saveMatchNow);
+      window.removeEventListener("pagehide", saveMatchNow);
+      document.removeEventListener("visibilitychange", onHide);
     };
     // saveMatchNow reads the refs; these deps re-bind the snapshot identity.
   }, [session, match, fillBots, tutorial, entity, phase]);
@@ -751,6 +787,11 @@ export default function App() {
     applyMap(settingsRef.current.mapId);
     const enemies = ENTITY_LIST.filter((id) => id !== nextEntity);
     const enemyEntity = enemies[Math.floor(Math.random() * enemies.length)] ?? ENTITY_LIST[1];
+    // Start the two rigged models now; the lane opens while they stream in.
+    preloadEntityModels([nextEntity, enemyEntity]);
+    if (settingsRef.current.lastEntity !== nextEntity) {
+      saveSettings({ ...settingsRef.current, lastEntity: nextEntity });
+    }
     // The lobby only offers queues this arena can run, and the squad size comes
     // from the arena's queue table: 3v3 never lands on the one-road Glimmergate,
     // and a duo stays two a side.
@@ -783,6 +824,9 @@ export default function App() {
   const beginMatch = (options: MatchOptions) => {
     setMatch(options);
     setFillBots(options.fillBots);
+    if (settingsRef.current.lastMode !== options.mode) {
+      saveSettings({ ...settingsRef.current, lastMode: options.mode });
+    }
     // ARAM rolls the Entity for you; there is nothing to pick, so it drops
     // straight into the lane. Every other mode opens the Entity select.
     if (options.mode === "aram") {
@@ -895,6 +939,7 @@ export default function App() {
       setPauseTab("match");
       setQuitArmed(false);
       setPhase("paused");
+      saveMatchNow();
     }
   };
 
@@ -1381,6 +1426,75 @@ export default function App() {
     return () => window.clearInterval(id);
   }, [phase, pauseUntil]);
 
+  // Touch: a tap still arrives as a click, but a tablet has no wheel and no
+  // right-click. Two pointers pinch the camera zoom, and the Cancel button in
+  // the HUD is the touch answer to right-click while a spell is armed.
+  const touchRef = useRef(new Map<number, { x: number; y: number }>());
+  const pinchRef = useRef<{ dist: number; zoom: number } | null>(null);
+
+  const onCanvasPointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    if (event.pointerType !== "touch") return;
+    touchRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (touchRef.current.size === 2) {
+      const [a, b] = [...touchRef.current.values()];
+      pinchRef.current = { dist: Math.hypot(a.x - b.x, a.y - b.y), zoom: zoomRef.current };
+    }
+  };
+
+  const onCanvasPointerMove = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    if (event.pointerType !== "touch" || !touchRef.current.has(event.pointerId)) return;
+    touchRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const pinch = pinchRef.current;
+    if (!pinch || touchRef.current.size < 2) return;
+    const [a, b] = [...touchRef.current.values()];
+    const dist = Math.hypot(a.x - b.x, a.y - b.y);
+    if (pinch.dist < 8) return;
+    const next = pinch.zoom * (dist / pinch.dist);
+    zoomRef.current = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, next));
+  };
+
+  const onCanvasPointerEnd = (event: ReactPointerEvent<HTMLCanvasElement>) => {
+    if (event.pointerType !== "touch") return;
+    touchRef.current.delete(event.pointerId);
+    if (touchRef.current.size < 2) pinchRef.current = null;
+  };
+
+  // The account's win and loss record, shown in the lobby beside the name.
+  useEffect(() => {
+    if (!session || session.guest) {
+      setRecord(null);
+      return;
+    }
+    return subscribeMatchRecord(session.uid, setRecord);
+  }, [session]);
+
+  // A finished match leaves a local history entry, and on a verified account
+  // one increment on the server record. Both are best effort: a failure never
+  // reaches the result screen.
+  const resultKeyRef = useRef("");
+  useEffect(() => {
+    if (phase !== "over") return;
+    const world = worldRef.current;
+    if (!world?.over) return;
+    const key = `${world.over}:${Math.round(world.time)}`;
+    if (resultKeyRef.current === key) return;
+    resultKeyRef.current = key;
+    const entry: MatchResult = {
+      mode: match.mode,
+      map: settingsRef.current.mapId,
+      entity,
+      win: world.over === "victory",
+      kills: hud?.kills ?? 0,
+      deaths: hud?.deaths ?? 0,
+      seconds: Math.round(world.time),
+      at: Date.now(),
+    };
+    setHistory(addResult(entry));
+    if (session && !session.guest) {
+      void recordMatch(session.uid, entry.win).catch(() => undefined);
+    }
+  }, [phase, hud, match.mode, entity, session]);
+
   const onCanvasMove = (event: ReactMouseEvent<HTMLCanvasElement>) => {
     pointerRef.current = { x: event.clientX, y: event.clientY, active: true };
     const scene = sceneRef.current;
@@ -1395,6 +1509,10 @@ export default function App() {
         ref={canvasRef}
         className="view"
         onMouseDown={handleClick}
+        onPointerDown={onCanvasPointerDown}
+        onPointerMove={onCanvasPointerMove}
+        onPointerUp={onCanvasPointerEnd}
+        onPointerCancel={onCanvasPointerEnd}
         onMouseMove={onCanvasMove}
         onMouseLeave={() => {
           pointerRef.current = { x: 0, y: 0, active: false };
@@ -1402,6 +1520,19 @@ export default function App() {
         onContextMenu={(event) => event.preventDefault()}
       />
       <div className="combat-text-layer" ref={combatTextRef} aria-hidden="true" />
+
+      {session && phase === "playing" && (targeting || attackMode) && (
+        <button
+          className="cast-cancel"
+          onPointerDown={(event) => {
+            event.stopPropagation();
+            setTargeting(null);
+            setAttackMode(false);
+          }}
+        >
+          Cancel
+        </button>
+      )}
 
       {!session && <EntryGate onReady={beginSession} />}
 
@@ -1464,6 +1595,9 @@ export default function App() {
           onQueue={beginMatch}
           onTutorial={startTutorial}
           onSignOut={() => void signOut()}
+          lastMode={settings.lastMode}
+          history={history}
+          record={record}
         />
       )}
 
@@ -1477,6 +1611,7 @@ export default function App() {
           party={match.party}
           fillBots={fillBots}
           onToggleBots={() => setFillBots((value) => !value)}
+          initial={settings.lastEntity}
           onPick={start}
           onBack={() => setPhase("lobby")}
           onSignOut={() => void signOut()}

@@ -1,6 +1,20 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import type { Social } from "../net/social";
 import { GlimmerMark } from "./GlimmerMark";
+
+/** Presence is true while the friend stamped the list in the last two minutes. */
+const PRESENCE_WINDOW_MS = 120_000;
+
+function seenLabel(lastSeen: number, now: number): string {
+  if (!lastSeen) return "offline";
+  const age = Math.max(0, now - lastSeen);
+  if (age < PRESENCE_WINDOW_MS) return "online";
+  const minutes = Math.round(age / 60_000);
+  if (minutes < 60) return `seen ${Math.max(1, minutes)} min ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `seen ${hours} h ago`;
+  return `seen ${Math.max(1, Math.round(hours / 24))} d ago`;
+}
 
 export function FriendsPanel({
   social,
@@ -21,6 +35,22 @@ export function FriendsPanel({
   const [busyRequest, setBusyRequest] = useState<string | null>(null);
   const [openThread, setOpenThread] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
+  const [confirmBlock, setConfirmBlock] = useState<string | null>(null);
+  /** Seconds left on the local echo of the 30 second request wait. */
+  const [cooldown, setCooldown] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
+
+  // The presence label must age while the panel stays open.
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = window.setTimeout(() => setCooldown(cooldown - 1), 1_000);
+    return () => window.clearTimeout(timer);
+  }, [cooldown]);
 
   const add = async (event: FormEvent) => {
     event.preventDefault();
@@ -35,6 +65,7 @@ export function FriendsPanel({
     }
     setName("");
     setNotice(`Request sent to ${result.name}.`);
+    setCooldown(30);
   };
 
   const respond = async (uid: string, accept: boolean) => {
@@ -52,6 +83,12 @@ export function FriendsPanel({
     setNotice(accept ? "Friend added." : "Request declined.");
   };
 
+  const closeThread = (uid: string | null) => {
+    if (uid) social.unwatchThread(uid);
+    setOpenThread(null);
+    setDraft("");
+  };
+
   const remove = async (uid: string) => {
     setError("");
     setNotice("");
@@ -62,7 +99,36 @@ export function FriendsPanel({
       setError(result.error);
       return;
     }
+    if (openThread === uid) closeThread(uid);
     setNotice("Friend removed.");
+  };
+
+  const block = async (uid: string) => {
+    setError("");
+    setNotice("");
+    setBusyRequest(uid);
+    const result = await social.blockPlayer(uid);
+    setBusyRequest(null);
+    setConfirmBlock(null);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    if (openThread === uid) closeThread(uid);
+    setNotice("Player blocked. Their requests and messages are refused.");
+  };
+
+  const unblock = async (uid: string) => {
+    setError("");
+    setNotice("");
+    setBusyRequest(uid);
+    const result = await social.unblockPlayer(uid);
+    setBusyRequest(null);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    setNotice("Player unblocked.");
   };
 
   const friend = social.friends.find((entry) => entry.id === openThread) ?? null;
@@ -103,8 +169,8 @@ export function FriendsPanel({
             aria-label="Add a friend by resonance name"
             disabled={guest}
           />
-          <button type="submit" disabled={busy || !canAdd}>
-            {busy ? "…" : "Add"}
+          <button type="submit" disabled={busy || !canAdd || cooldown > 0}>
+            {busy ? "…" : cooldown > 0 ? `Wait ${cooldown}s` : "Add"}
           </button>
         </form>
 
@@ -161,59 +227,122 @@ export function FriendsPanel({
           )}
           {social.friends.map((entry) => {
             const invitedAlready = invited.includes(entry.name);
+            const confirming = confirmBlock === entry.id;
             return (
               <div key={entry.id} className="friend-row">
                 <span className="friend-avatar">{entry.name.slice(0, 1).toUpperCase()}</span>
                 <span className="friend-body">
                   <b>{entry.name}</b>
                   <small>
-                    <i className="friend-account-dot" /> accepted account
+                    <i className="friend-account-dot" /> {seenLabel(entry.lastSeen, now)}
                   </small>
                 </span>
                 <span className="friend-actions">
-                  <button
-                    className="friend-action"
-                    onClick={() => {
-                      setOpenThread(openThread === entry.id ? null : entry.id);
-                      setDraft("");
-                    }}
-                  >
-                    Chat
-                  </button>
-                  {onInvite && (
-                    <button
-                      className={`friend-action ${invitedAlready ? "invited" : ""}`}
-                      onClick={() => onInvite(entry.name)}
-                    >
-                      {invitedAlready ? "Invited" : "Invite"}
-                    </button>
+                  {confirming ? (
+                    <>
+                      <button
+                        className="friend-action"
+                        disabled={busyRequest === entry.id}
+                        onClick={() => void block(entry.id)}
+                      >
+                        Block {entry.name}
+                      </button>
+                      <button
+                        className="friend-action quiet"
+                        onClick={() => setConfirmBlock(null)}
+                      >
+                        Cancel
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        className="friend-action"
+                        onClick={() => {
+                          if (openThread === entry.id) {
+                            closeThread(entry.id);
+                            return;
+                          }
+                          if (openThread) social.unwatchThread(openThread);
+                          setOpenThread(entry.id);
+                          setDraft("");
+                          social.watchThread(entry.id);
+                        }}
+                      >
+                        Chat
+                      </button>
+                      {onInvite && (
+                        <button
+                          className={`friend-action ${invitedAlready ? "invited" : ""}`}
+                          onClick={() => onInvite(entry.name)}
+                        >
+                          {invitedAlready ? "Invited" : "Invite"}
+                        </button>
+                      )}
+                      <button
+                        className="friend-action quiet"
+                        disabled={busyRequest === entry.id}
+                        onClick={() => void remove(entry.id)}
+                        aria-label={`Remove ${entry.name}`}
+                      >
+                        ×
+                      </button>
+                      <button
+                        className="friend-action quiet"
+                        disabled={busyRequest === entry.id}
+                        onClick={() => setConfirmBlock(entry.id)}
+                        aria-label={`Block ${entry.name}`}
+                      >
+                        Block
+                      </button>
+                    </>
                   )}
-                  <button
-                    className="friend-action quiet"
-                    disabled={busyRequest === entry.id}
-                    onClick={() => void remove(entry.id)}
-                    aria-label={`Remove ${entry.name}`}
-                  >
-                    ×
-                  </button>
                 </span>
               </div>
             );
           })}
         </div>
 
+        {social.blocked.length > 0 && (
+          <div className="friend-requests">
+            <p className="friend-requests-head">Blocked · {social.blocked.length}</p>
+            {social.blocked.map((entry) => (
+              <div key={entry.id} className="friend-request">
+                <span className="friend-body">
+                  <b>{entry.name}</b>
+                  <small>requests and messages are refused</small>
+                </span>
+                <span className="friend-actions">
+                  <button
+                    className="friend-action quiet"
+                    disabled={busyRequest === entry.id}
+                    onClick={() => void unblock(entry.id)}
+                    aria-label={`Unblock ${entry.name}`}
+                  >
+                    Unblock
+                  </button>
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+
         <p className="friend-note">
-          Friends are real accounts. Messages and party invites stay on this device until room sync
-          lands.
+          Friends are real accounts. Messages are saved to your account and shared with that friend
+          only.
         </p>
       </section>
 
       {friend && (
         <section className="chat-widget" aria-label={`Chat with ${friend.name}`}>
           <header>
-            <span className="online-dot" />
+            <span
+              className={`chat-presence ${seenLabel(friend.lastSeen, now) === "online" ? "on" : "off"}`}
+            >
+              {seenLabel(friend.lastSeen, now)}
+            </span>
             <b>{friend.name}</b>
-            <button onClick={() => setOpenThread(null)} aria-label="Close chat">
+            <button onClick={() => closeThread(friend.id)} aria-label="Close chat">
               ×
             </button>
           </header>

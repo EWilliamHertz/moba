@@ -16,5 +16,15 @@ export default defineConfig({
   },
   build: {
     chunkSizeWarningLimit: 1200,
+    rollupOptions: {
+      output: {
+        // three.js is most of the bundle and only a match needs it, so it gets
+        // its own file: the lobby and the shell load without it.
+        manualChunks(id: string) {
+          if (id.includes("node_modules/three")) return "three";
+          return undefined;
+        },
+      },
+    },
   },
 });

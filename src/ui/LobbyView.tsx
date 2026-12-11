@@ -12,6 +12,9 @@ import type { SceneQuality } from "../render/scene";
 import type { LobbyMode, MatchOptions, Social } from "../net/social";
 import { maxSquadFor, modeFor, modesForMap } from "../net/modes";
 import { useArenaServer } from "../net/arenaServer";
+import { ENTITIES } from "../game/entities";
+import type { MatchResult } from "../game/history";
+import type { MatchRecord } from "../net/stats";
 
 type ClientTab = "play" | "settings";
 type LobbySettingsTab = "graphics" | "music" | "keybindings";
@@ -49,6 +52,9 @@ export function LobbyView({
   onQueue,
   onTutorial,
   onSignOut,
+  lastMode,
+  history,
+  record,
 }: {
   session: Session;
   social: Social;
@@ -73,16 +79,23 @@ export function LobbyView({
   onQueue: (options: MatchOptions) => void;
   onTutorial: () => void;
   onSignOut: () => void;
+  /** The queue used last time, restored so the setup survives a reload. */
+  lastMode: LobbyMode;
+  history: MatchResult[];
+  record: MatchRecord | null;
 }) {
   const [tab, setTab] = useState<ClientTab>("play");
   const [settingsTab, setSettingsTab] = useState<LobbySettingsTab>("graphics");
-  const [mode, setMode] = useState<LobbyMode>(() => modesForMap(mapId)[0].id);
+  const [mode, setMode] = useState<LobbyMode>(() => {
+    const list = modesForMap(mapId);
+    return list.some((entry) => entry.id === lastMode) ? lastMode : list[0].id;
+  });
   const [party, setParty] = useState<string[]>([]);
   const [rivals, setRivals] = useState<string[]>([]);
   const [roomName, setRoomName] = useState(() => `${session.name}'s room`);
   const [searching, setSearching] = useState(false);
   // The Oracle gameplay server reports which arenas have Entities in them.
-  const arena = useArenaServer(mapId);
+  const arena = useArenaServer(mapId, session.name);
   const [found, setFound] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [musicOpen, setMusicOpen] = useState(false);
@@ -222,6 +235,11 @@ export function LobbyView({
             <span className="account-mode">
               {session.guest ? "offline" : session.email ?? "signed in"}
             </span>
+            {record && record.matches > 0 && (
+              <span className="account-record">
+                {record.wins}W · {record.losses}L
+              </span>
+            )}
             <span className="account-mode">build 1.08</span>
             {!session.guest && (
               <button className="account-out" onClick={onSignOut}>
@@ -336,6 +354,19 @@ export function LobbyView({
                           Click move · A attack-move · Q W E R cast · Ctrl + Q W E R level · S hold
                           fire · V recall · Tab scoreboard · B armory · Space recentre · Esc pause
                         </p>
+                      </section>
+
+                      <section className="settings-card">
+                        <h3>Privacy and terms</h3>
+                        <p>What the game stores on your account, and the rules of the crossing.</p>
+                        <div className="legal-links">
+                          <a href="/privacy.html" target="_blank" rel="noreferrer">
+                            Privacy note
+                          </a>
+                          <a href="/terms.html" target="_blank" rel="noreferrer">
+                            Terms
+                          </a>
+                        </div>
                       </section>
                     </>
                   )}
@@ -493,6 +524,26 @@ export function LobbyView({
                     <span aria-hidden="true">?</span>
                     Tutorial · learn the lane, leave whenever you like
                   </button>
+
+                  {history.length > 0 && (
+                    <div className="queue-history">
+                      <span className="queue-state-label">Recent crossings</span>
+                      <ul>
+                        {history.slice(0, 3).map((entry) => (
+                          <li
+                            key={`${entry.at}-${entry.mode}`}
+                            className={entry.win ? "win" : "loss"}
+                          >
+                            <b>{entry.win ? "Win" : "Loss"}</b>
+                            <span>
+                              {entry.mode} · {ENTITIES[entry.entity]?.name ?? entry.entity} ·{" "}
+                              {elapsed(entry.seconds)}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                 </div>
 
                 {setupStep === "map" && (

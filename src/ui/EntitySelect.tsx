@@ -10,6 +10,7 @@ import {
 import type { Session } from "./EntryGate";
 import { GlimmerMark } from "./GlimmerMark";
 import { EntityArt } from "./entityArt";
+import { preloadEntityModels } from "../render/entityModels";
 
 const FACTION_TONE: Record<Faction, { color: string; glow: string }> = {
   Solari: { color: "#f2a900", glow: "rgba(242,169,0,0.36)" },
@@ -40,6 +41,7 @@ export function EntitySelect({
   onPick,
   onBack,
   onSignOut,
+  initial,
 }: {
   session: Session;
   party: string[];
@@ -48,8 +50,10 @@ export function EntitySelect({
   onPick: (entity: EntityId) => void;
   onBack: () => void;
   onSignOut: () => void;
+  /** The Entity picked last time, so a returning player starts on it. */
+  initial?: EntityId;
 }) {
-  const [selected, setSelected] = useState<EntityId>(ENTITY_LIST[0]);
+  const [selected, setSelected] = useState<EntityId>(initial ?? ENTITY_LIST[0]);
   const [locked, setLocked] = useState<EntityId | null>(null);
   const timer = useRef<number | null>(null);
 
@@ -69,6 +73,12 @@ export function EntitySelect({
     setLocked(selected);
     timer.current = window.setTimeout(() => onPick(selected), 520);
   }, [locked, onPick, selected]);
+
+  // The GLB for whatever is highlighted starts now, so the lane opens on the
+  // rigged model instead of the block stand-in.
+  useEffect(() => {
+    preloadEntityModels([selected]);
+  }, [selected]);
 
   useEffect(
     () => () => {

@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#070a10" />
+    <title>Glimmerfall Arena — privacy note</title>
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      body {
+        margin: 0;
+        padding: 32px 20px 64px;
+        background: #070a10;
+        color: #dfe9f3;
+        font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+        line-height: 1.65;
+      }
+      main {
+        max-width: 720px;
+        margin: 0 auto;
+      }
+      a {
+        color: #ffd98a;
+      }
+      .eyebrow {
+        margin: 0;
+        font-size: 0.68rem;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: #8c9cad;
+      }
+      h1 {
+        margin: 6px 0 4px;
+        font-size: 1.7rem;
+      }
+      h2 {
+        margin: 28px 0 6px;
+        font-size: 1rem;
+        letter-spacing: 0.02em;
+      }
+      p,
+      li {
+        font-size: 0.92rem;
+        color: #c3d2e0;
+      }
+      ul {
+        padding-left: 20px;
+      }
+      .note {
+        margin-top: 32px;
+        padding: 14px 16px;
+        border: 1px solid rgba(242, 169, 0, 0.35);
+        border-radius: 10px;
+        background: rgba(40, 30, 4, 0.35);
+        font-size: 0.86rem;
+      }
+      footer {
+        margin-top: 40px;
+        font-size: 0.8rem;
+        color: #7c8b9b;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p class="eyebrow">Glimmerfall Arena</p>
+      <h1>Privacy note</h1>
+      <p>Last updated 11 December 2026.</p>
+
+      <h2>What the game stores</h2>
+      <ul>
+        <li><b>Your resonance name.</b> It is public inside the game and appears above your Entity.</li>
+        <li><b>Your sign-in email and account id.</b> They come from Firebase Authentication.</li>
+        <li><b>Friend list and incoming friend requests.</b> Names only, no emails.</li>
+        <li><b>Chat messages</b> you send to a friend, and a "last seen" time so the friend list can show when you were online.</li>
+        <li><b>Match record</b> on the account: wins, losses, matches played and the time of the last match.</li>
+        <li><b>On this device only:</b> settings, the unfinished match save and the last ten results. These never leave the device.</li>
+      </ul>
+
+      <h2>Why it is stored</h2>
+      <p>
+        To keep your name and record across devices, to show your friends and their messages,
+        and to keep the game working when the network is slow.
+      </p>
+
+      <h2>Who can see it</h2>
+      <p>
+        Only you can read your record, friend list and requests. A chat thread is readable by
+        the two accounts in it. The resonance name is readable by any signed-in player, because
+        other players use it to find you.
+      </p>
+
+      <h2>Where it is held</h2>
+      <p>
+        The account data sits in Google Firebase (Firestore and Authentication) for the
+        Glimmerfall project. Google processes it on our behalf. The game uses no advertising
+        network and no third-party analytics.
+      </p>
+
+      <h2>Local storage</h2>
+      <p>
+        The game keeps settings and the last match in your browser's local storage. You can
+        clear them from your browser at any time; the account record stays.
+      </p>
+
+      <h2>Your choices</h2>
+      <ul>
+        <li>Play offline as a guest: no account data is written.</li>
+        <li>Sign out at any time from the account chip.</li>
+        <li>Remove a friend, which ends the chat for both sides.</li>
+        <li>Ask for a copy or deletion of your account data: see the contact line below.</li>
+      </ul>
+
+      <div class="note">
+        <b>Contact and deletion requests:</b> TODO — add the operator's contact address here
+        before this page goes public.
+      </div>
+
+      <h2>Age</h2>
+      <p>
+        The game is not directed at children under 13. Do not create an account if you are under
+        that age.
+      </p>
+
+      <h2>Changes</h2>
+      <p>
+        If this note changes, the date at the top changes with it. A large change is also shown
+        in the game.
+      </p>
+
+      <footer>
+        <a href="/terms.html">Terms</a> · <a href="/">Back to the game</a>
+      </footer>
+    </main>
+  </body>
+</html>

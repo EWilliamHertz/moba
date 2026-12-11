@@ -2802,13 +2802,103 @@ button {
   color: #6f8093;
 }
 
-.online-dot {
+/* Real presence, from the friend document: green while the heartbeat is
+   under two minutes old, grey otherwise. */
+.chat-presence {
   display: inline-block;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: #48e0a4;
-  box-shadow: 0 0 6px rgba(72, 224, 164, 0.8);
+  padding: 2px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-size: 0.5rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #8c9cad;
+}
+
+.chat-presence.on {
+  border-color: rgba(72, 224, 164, 0.5);
+  color: #7ff0c4;
+}
+
+/* The touch answer to right-click: one visible way out of an armed spell. */
+.cast-cancel {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  z-index: 40;
+  transform: translateX(-50%);
+  padding: 9px 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(242, 169, 0, 0.55);
+  background: rgba(18, 14, 6, 0.92);
+  color: #ffd98a;
+  font-size: 0.62rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.cast-cancel:active {
+  background: rgba(60, 42, 0, 0.9);
+}
+
+.queue-history {
+  display: grid;
+  gap: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.queue-history ul {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.queue-history li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 0.58rem;
+  color: #9fb0c1;
+}
+
+.queue-history li b {
+  min-width: 34px;
+  color: #8c9cad;
+  font-size: 0.54rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.queue-history li.win b {
+  color: #7ff0c4;
+}
+
+.queue-history li.loss b {
+  color: #fca5a5;
+}
+
+.legal-links {
+  display: flex;
+  gap: 12px;
+  padding-top: 4px;
+}
+
+.legal-links a {
+  color: #cfe0f0;
+  font-size: 0.62rem;
+  letter-spacing: 0.06em;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.account-record {
+  color: #7ff0c4;
+  font-size: 0.55rem;
+  letter-spacing: 0.1em;
 }
 
 .friend-actions {

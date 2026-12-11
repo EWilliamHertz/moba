@@ -41,7 +41,13 @@ self.addEventListener("activate", (event) => {
 async function trim(cache) {
   const keys = await cache.keys();
   if (keys.length <= MAX_ASSETS) return;
-  await Promise.all(keys.slice(0, keys.length - MAX_ASSETS).map((key) => cache.delete(key)));
+  // The shell is added first, so a plain oldest-first trim would delete the
+  // offline page before any hashed asset. Only build output may go.
+  const shell = new Set(SHELL.map((path) => new URL(path, self.location.origin).href));
+  const removable = keys.filter((request) => !shell.has(request.url));
+  await Promise.all(
+    removable.slice(0, keys.length - MAX_ASSETS).map((request) => cache.delete(request)),
+  );
 }
 
 async function networkFirst(request) {

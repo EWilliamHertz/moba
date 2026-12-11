@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  addDoc,
   collection,
   deleteDoc,
   doc,
@@ -27,6 +28,8 @@ export interface Friend {
   id: string;
   name: string;
   since: number;
+  /** Server time of the friend's last visit, 0 when never seen. */
+  lastSeen: number;
 }
 
 export interface FriendRequest {
@@ -44,6 +47,12 @@ export interface ChatMessage {
 
 export type Threads = Record<string, ChatMessage[]>;
 
+export interface BlockedPlayer {
+  id: string;
+  name: string;
+  at: number;
+}
+
 export type FriendService = "signed-out" | "guest" | "connecting" | "ready" | "offline";
 
 export interface SocialSession {
@@ -58,23 +67,19 @@ export type AddFriendResult =
 
 export type FriendActionResult = { ok: true } | { ok: false; error: string };
 
-const THREADS_KEY = "glimmerfall.friendThreads.v1";
+/** A player may send one request to the same account per half minute. */
+const REQUEST_WAIT_MS = 30_000;
+/** How often a live tab says it is still here. */
+const PRESENCE_EVERY_MS = 60_000;
+/** Messages shown per thread. Older ones stay in Firestore. */
+const THREAD_LIMIT = 50;
 
-function load<T>(key: string, fallback: T): T {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function save(key: string, value: unknown): void {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // A blocked storage quota still keeps the thread for this session.
-  }
+/**
+ * The chat path is shared by two accounts, so both sides must build the same
+ * string: the two uids sorted, joined by a double underscore.
+ */
+export function chatThreadKey(uidA: string, uidB: string): string {
+  return [uidA, uidB].sort().join("__");
 }
 
 export function makeId(prefix: string): string {
@@ -89,21 +94,31 @@ function timestampMs(value: unknown): number {
 }
 
 /**
- * Friends live in Firestore and must be real resonance accounts. Chat threads
- * are still device-local until the P2 chat sync lands.
+ * Friends, requests, blocks and chat live in Firestore and every player is a
+ * real resonance account. Presence is a `lastSeen` stamp that each player
+ * writes onto the copy of the friend list that points at them.
  */
 export function useSocial(session: SocialSession | null) {
   const [friends, setFriends] = useState<Friend[]>([]);
   const [requests, setRequests] = useState<FriendRequest[]>([]);
-  const [threads, setThreads] = useState<Threads>(() => load<Threads>(THREADS_KEY, {}));
+  const [threads, setThreads] = useState<Threads>({});
+  const [blocked, setBlocked] = useState<BlockedPlayer[]>([]);
   const [service, setService] = useState<FriendService>("signed-out");
+  /** Friend ids with an open chat: only these threads hold a listener. */
+  const [watched, setWatched] = useState<string[]>([]);
+  const requestTimes = useRef<Record<string, number>>({});
+  const blockedRef = useRef<string[]>([]);
   const signedInUid = session && !session.guest ? session.uid : null;
 
-  useEffect(() => save(THREADS_KEY, threads), [threads]);
+  const blockedKey = blocked.map((entry) => entry.id).join("|");
+  useEffect(() => {
+    blockedRef.current = blockedKey ? blockedKey.split("|") : [];
+  }, [blockedKey]);
 
   useEffect(() => {
     setFriends([]);
     setRequests([]);
+    setBlocked([]);
     if (!session) {
       setService("signed-out");
       return;
@@ -114,6 +129,20 @@ export function useSocial(session: SocialSession | null) {
     }
 
     let alive = true;
+    // One flag per listener: a working request list must never hide a failed
+    // friend list behind a green "ready".
+    let friendsState: "pending" | "ok" | "fail" = "pending";
+    let requestsState: "pending" | "ok" | "fail" = "pending";
+
+    const settle = () => {
+      if (!alive) return;
+      if (friendsState === "fail" || requestsState === "fail") {
+        setService("offline");
+        return;
+      }
+      setService(friendsState === "ok" && requestsState === "ok" ? "ready" : "connecting");
+    };
+
     setService("connecting");
 
     const friendsUnsub = onSnapshot(
@@ -127,14 +156,19 @@ export function useSocial(session: SocialSession | null) {
               id: entry.id,
               name: typeof data.name === "string" ? data.name : "Unknown Entity",
               since: timestampMs(data.since),
+              lastSeen: timestampMs(data.lastSeen),
             };
           })
+          .filter((friend) => !blockedRef.current.includes(friend.id))
           .sort((a, b) => a.name.localeCompare(b.name));
         setFriends(next);
-        setService("ready");
+        friendsState = "ok";
+        settle();
       },
       () => {
-        if (alive) setService("offline");
+        if (!alive) return;
+        friendsState = "fail";
+        settle();
       },
     );
 
@@ -153,19 +187,108 @@ export function useSocial(session: SocialSession | null) {
           })
           .sort((a, b) => b.at - a.at);
         setRequests(next);
-        setService("ready");
+        requestsState = "ok";
+        settle();
       },
       () => {
-        if (alive) setService("offline");
+        if (!alive) return;
+        requestsState = "fail";
+        settle();
       },
+    );
+
+    // A missing block list must not take the friends down with it; it only
+    // means nothing is filtered until the read succeeds.
+    const blocksUnsub = onSnapshot(
+      collection(db, "blocks", signedInUid, "list"),
+      (snapshot) => {
+        if (!alive) return;
+        setBlocked(
+          snapshot.docs.map((entry) => {
+            const data = entry.data();
+            return {
+              id: entry.id,
+              name: typeof data.name === "string" ? data.name : "Unknown Entity",
+              at: timestampMs(data.at),
+            };
+          }),
+        );
+      },
+      () => undefined,
     );
 
     return () => {
       alive = false;
       friendsUnsub();
       requestsUnsub();
+      blocksUnsub();
     };
   }, [signedInUid, session]);
+
+  // Presence: write only `lastSeen`, only onto each friend's copy of the list.
+  const friendKey = friends.map((friend) => friend.id).join("|");
+  useEffect(() => {
+    if (!signedInUid || !friendKey) return;
+    const ids = friendKey.split("|");
+    const beat = () => {
+      for (const friendId of ids) {
+        void setDoc(
+          doc(db, "friends", friendId, "list", signedInUid),
+          { lastSeen: serverTimestamp() },
+          { merge: true },
+        ).catch(() => undefined);
+      }
+    };
+    beat();
+    const timer = window.setInterval(beat, PRESENCE_EVERY_MS);
+    return () => window.clearInterval(timer);
+  }, [signedInUid, friendKey]);
+
+  const watchThread = useCallback((friendId: string) => {
+    setWatched((previous) =>
+      previous.includes(friendId) ? previous : [...previous, friendId],
+    );
+  }, []);
+
+  const unwatchThread = useCallback((friendId: string) => {
+    setWatched((previous) => previous.filter((id) => id !== friendId));
+    setThreads((previous) => {
+      if (!(friendId in previous)) return previous;
+      const next = { ...previous };
+      delete next[friendId];
+      return next;
+    });
+  }, []);
+
+  const watchKey = watched.join("|");
+  useEffect(() => {
+    if (!signedInUid || !watchKey) return;
+    const unsubs = watchKey.split("|").map((friendId) =>
+      onSnapshot(
+        collection(db, "chats", chatThreadKey(signedInUid, friendId), "messages"),
+        (snapshot) => {
+          const next = snapshot.docs
+            .map((entry) => {
+              const data = entry.data();
+              return {
+                id: entry.id,
+                from: (data.from === signedInUid ? "you" : "them") as "you" | "them",
+                text: typeof data.text === "string" ? data.text : "",
+                // A write still in flight has no server stamp yet; it is new.
+                at: timestampMs(data.at) || Date.now(),
+              };
+            })
+            .sort((a, b) => a.at - b.at)
+            .slice(-THREAD_LIMIT);
+          setThreads((previous) => ({ ...previous, [friendId]: next }));
+        },
+        () => undefined,
+      ),
+    );
+    return () => {
+      for (const unsubscribe of unsubs) unsubscribe();
+    };
+  }, [signedInUid, watchKey]);
 
   const addFriend = useCallback(
     async (raw: string): Promise<AddFriendResult> => {
@@ -198,12 +321,26 @@ export function useSocial(session: SocialSession | null) {
       });
       if (!check.ok) return check;
 
+      const targetUid = check.targetUid;
+      if (blockedRef.current.includes(targetUid)) {
+        return { ok: false, error: "You blocked this player. Unblock them first." };
+      }
+
+      const waitLeft = REQUEST_WAIT_MS - (Date.now() - (requestTimes.current[targetUid] ?? 0));
+      if (waitLeft > 0) {
+        return {
+          ok: false,
+          error: `Wait ${Math.ceil(waitLeft / 1000)} more seconds before another request to ${check.name}.`,
+        };
+      }
+
       try {
-        await setDoc(doc(db, "friendRequests", check.targetUid, "incoming", session.uid), {
+        await setDoc(doc(db, "friendRequests", targetUid, "incoming", session.uid), {
           name: session.name,
           at: serverTimestamp(),
         });
-        return { ok: true, name: check.name, uid: check.targetUid };
+        requestTimes.current[targetUid] = Date.now();
+        return { ok: true, name: check.name, uid: targetUid };
       } catch {
         return {
           ok: false,
@@ -218,6 +355,9 @@ export function useSocial(session: SocialSession | null) {
     async (requestId: string): Promise<FriendActionResult> => {
       if (!session || session.guest) {
         return { ok: false, error: "Sign in with an account first." };
+      }
+      if (blockedRef.current.includes(requestId)) {
+        return { ok: false, error: "You blocked this player. Unblock them first." };
       }
       try {
         await runTransaction(db, async (transaction) => {
@@ -289,31 +429,72 @@ export function useSocial(session: SocialSession | null) {
     [session],
   );
 
-  const send = useCallback((friendId: string, raw: string): boolean => {
-    const text = raw.trim().slice(0, 240);
-    if (!text) return false;
-    const message: ChatMessage = {
-      id: makeId("m"),
-      from: "you",
-      text,
-      at: Date.now(),
-    };
-    setThreads((previous) => ({
-      ...previous,
-      [friendId]: [...(previous[friendId] ?? []), message].slice(-40),
-    }));
-    return true;
-  }, []);
+  const blockPlayer = useCallback(
+    async (friendId: string): Promise<FriendActionResult> => {
+      if (!session || session.guest) {
+        return { ok: false, error: "Sign in with an account first." };
+      }
+      const name = friends.find((entry) => entry.id === friendId)?.name ?? "Unknown Entity";
+      try {
+        const batch = writeBatch(db);
+        batch.set(doc(db, "blocks", session.uid, "list", friendId), {
+          name,
+          at: serverTimestamp(),
+        });
+        batch.delete(doc(db, "friends", session.uid, "list", friendId));
+        batch.delete(doc(db, "friends", friendId, "list", session.uid));
+        await batch.commit();
+        return { ok: true };
+      } catch {
+        return { ok: false, error: "That player could not be blocked." };
+      }
+    },
+    [session, friends],
+  );
+
+  const unblockPlayer = useCallback(
+    async (blockedUid: string): Promise<FriendActionResult> => {
+      if (!session || session.guest) {
+        return { ok: false, error: "Sign in with an account first." };
+      }
+      try {
+        await deleteDoc(doc(db, "blocks", session.uid, "list", blockedUid));
+        return { ok: true };
+      } catch {
+        return { ok: false, error: "That player could not be unblocked." };
+      }
+    },
+    [session],
+  );
+
+  const send = useCallback(
+    (friendId: string, raw: string): boolean => {
+      const text = raw.trim().slice(0, 240);
+      if (!text || !signedInUid) return false;
+      if (blockedRef.current.includes(friendId)) return false;
+      void addDoc(
+        collection(db, "chats", chatThreadKey(signedInUid, friendId), "messages"),
+        { from: signedInUid, text, at: serverTimestamp() },
+      ).catch(() => undefined);
+      return true;
+    },
+    [signedInUid],
+  );
 
   return {
     friends,
     requests,
     threads,
+    blocked,
     service,
     addFriend,
     acceptRequest,
     declineRequest,
     removeFriend,
+    blockPlayer,
+    unblockPlayer,
+    watchThread,
+    unwatchThread,
     send,
   };
 }

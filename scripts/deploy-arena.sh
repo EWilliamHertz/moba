@@ -2,16 +2,19 @@
 # Build Glimmerfall Arena, ship it to the Oracle box and restart the gameplay
 # server behind Caddy.
 #
-#   ORACLE_HOST=ubuntu@79.76.40.148 ORACLE_KEY=~/.ssh/id_rsa \
-#     ./scripts/deploy-arena.sh
+#   ORACLE_HOST=ubuntu@your-server ORACLE_KEY=~/.ssh/id_rsa \
+#     ARENA_DOMAIN=arena.example.com ./scripts/deploy-arena.sh
+#
+# All three are required. The defaults below stop the script with a clear
+# message when one is missing, so no private host details live in this file.
 #
 # The host needs passwordless sudo, Caddy and Node 20+ (all already present on
 # the Glimmerfall server). Nothing from `.env.local` is copied.
 set -euo pipefail
 
-HOST="${ORACLE_HOST:-ubuntu@79.76.40.148}"
-KEY="${ORACLE_KEY:-/home/ewilliamhe/ssh-key.key}"
-DOMAIN="${ARENA_DOMAIN:-arena.79-76-40-148.sslip.io}"
+HOST="${ORACLE_HOST:?set ORACLE_HOST, for example ubuntu@your-server}"
+KEY="${ORACLE_KEY:?set ORACLE_KEY to the path of the ssh private key}"
+DOMAIN="${ARENA_DOMAIN:?set ARENA_DOMAIN, for example arena.example.com}"
 REMOTE="/opt/glimmerfall-arena"
 UNIT="glimmerfall-arena"
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

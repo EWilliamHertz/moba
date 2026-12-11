@@ -236,6 +236,52 @@ function prefetch(id: string): void {
   }
 }
 
+/** Length of the crossfade between two tracks, in milliseconds. */
+const FADE_MS = 400;
+const REDUCED_FADE_MS = 100;
+/** The running volume fade, so a second scene change cancels the first. */
+let fadeTimer: ReturnType<typeof setInterval> | null = null;
+
+function reducedMotion(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function stopFade(): void {
+  if (fadeTimer === null) return;
+  clearInterval(fadeTimer);
+  fadeTimer = null;
+}
+
+/**
+ * Slides the element volume to `target`. The element owns the gain, so a scene
+ * change can hand over in silence without a second audio node or a click.
+ */
+function fadeTo(target: number, ms: number, done?: () => void): void {
+  stopFade();
+  const el = audio;
+  if (!el || ms <= 0) {
+    if (el) el.volume = target;
+    done?.();
+    return;
+  }
+  const from = el.volume;
+  const startedAt = Date.now();
+  fadeTimer = setInterval(() => {
+    const current = audio;
+    if (!current) {
+      stopFade();
+      return;
+    }
+    const progress = Math.min(1, (Date.now() - startedAt) / ms);
+    current.volume = from + (target - from) * progress;
+    if (progress >= 1) {
+      stopFade();
+      done?.();
+    }
+  }, 25);
+}
+
 function startTicker(): void {
   if (ticker !== null) return;
   ticker = setInterval(syncClock, 250);
@@ -332,26 +378,58 @@ function load(id: string, autoplay: boolean): void {
   const el = element();
   generation += 1;
   const source = absolute(track.src);
-  if (el.src !== source) {
-    el.src = source;
-    el.load();
-  } else {
-    try {
-      el.currentTime = 0;
-    } catch {
-      // Not seekable until metadata lands; the source is already correct.
+  const changing = el.src !== source;
+  // A hard source swap cuts the old track mid-note. When one is already
+  // playing, drop the volume first, swap in silence, then fade the new one in.
+  const fade = changing && !el.paused ? (reducedMotion() ? REDUCED_FADE_MS : FADE_MS) : 0;
+
+  const begin = () => {
+    if (changing) {
+      el.src = source;
+      el.load();
+    } else {
+      try {
+        el.currentTime = 0;
+      } catch {
+        // Not seekable until metadata lands; the source is already correct.
+      }
     }
-  }
-  userPaused = !autoplay;
-  emit({ trackId: id, position: 0, duration: knownDuration(), blocked: false });
-  // Warm whatever plays next while this one is already on its way.
-  const upcoming = state.queue[(state.index + 1) % Math.max(1, state.queue.length)];
-  if (upcoming && upcoming !== id) prefetch(upcoming);
-  if (autoplay) {
-    start();
-  } else {
-    el.pause();
+    userPaused = !autoplay;
+    // After a source swap the element has no metadata yet, so the printed
+    // length stands in until `durationchange` reports the real one.
+    emit({
+      trackId: id,
+      position: 0,
+      duration: changing ? printedLength(track.length) : knownDuration(),
+      blocked: false,
+    });
+    // Warm whatever plays next while this one is already on its way.
+    const upcoming = state.queue[(state.index + 1) % Math.max(1, state.queue.length)];
+    if (upcoming && upcoming !== id) prefetch(upcoming);
+    if (autoplay) {
+      start();
+      // Back to the saved volume, from the silence the fade left behind.
+      fadeTo(state.volume, fade);
+    } else {
+      el.pause();
+      stopTicker();
+      el.volume = state.volume;
+    }
+  };
+
+  if (fade > 0) {
+    // Announce the new track at once: the readout changes while the old one
+    // fades out, instead of showing the previous title for the whole fade.
     stopTicker();
+    emit({
+      trackId: id,
+      position: 0,
+      duration: printedLength(track.length),
+      blocked: false,
+    });
+    fadeTo(0, fade, begin);
+  } else {
+    begin();
   }
 }
 
@@ -375,7 +453,13 @@ if (typeof window !== "undefined") {
   }
   if (typeof document !== "undefined") {
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible") retry();
+      if (document.visibilityState === "visible") {
+        retry();
+        return;
+      }
+      // A hidden tab must not keep streaming: on a tablet that costs battery
+      // and data. `userPaused` stays false, so the next event starts it again.
+      if (audio && !audio.paused) audio.pause();
     });
   }
 }
@@ -386,6 +470,8 @@ export function configureMusic(nextEnabled: boolean, nextVolume: number): void {
     : state.volume;
   const wasEnabled = state.enabled;
   emit({ enabled: nextEnabled, volume });
+  // An explicit volume change wins over a fade that is still running.
+  stopFade();
   if (audio) audio.volume = volume;
   if (!nextEnabled) {
     audio?.pause();
@@ -416,8 +502,12 @@ export function playScene(scene: MusicScene): void {
     duration: 0,
     blocked: false,
   });
-  for (const id of queue) prefetch(id);
-  if (first) load(first, true);
+  // Only the track about to play is warmed here; `load` warms the one after
+  // it, so the rest of the rotation waits until it is needed.
+  if (first) {
+    prefetch(first);
+    load(first, true);
+  }
 }
 
 export function next(): void {
@@ -512,7 +602,9 @@ export function primeMusic(): void {
 export function stopMusic(): void {
   generation += 1;
   stopTicker();
+  stopFade();
   audio?.pause();
+  if (audio) audio.volume = state.volume;
   userPaused = true;
   emit({ trackId: null, playing: false, blocked: false, position: 0, duration: 0, queue: [], index: 0 });
 }

@@ -4,6 +4,9 @@
   "version": "0.1.0",
   "type": "module",
   "description": "GLIMMERFALL ARENA — a three-lane browser MOBA with Glimmerfall heroes.",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "node scripts/here.mjs dev",
     "build": "node scripts/here.mjs build",

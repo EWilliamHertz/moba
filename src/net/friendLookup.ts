@@ -19,15 +19,17 @@ export type FriendCandidateResult =
  * local placeholder or a bot.
  */
 export function checkFriendCandidate(input: FriendCandidateInput): FriendCandidateResult {
+  // The name cleaner rejects bot names, so check the roster first: the player
+  // needs to hear that the name belongs to a bot, not that it is malformed.
+  if (isBotName(input.rawName.trim().replace(/\s+/g, " "))) {
+    return { ok: false, error: "That name belongs to a practice bot, not an account." };
+  }
   const name = cleanResonanceName(input.rawName);
   if (!name) {
     return {
       ok: false,
       error: "Resonance names are 3–16 letters, numbers, spaces, hyphens or underscores.",
     };
-  }
-  if (isBotName(name)) {
-    return { ok: false, error: "That name belongs to a practice bot, not an account." };
   }
   if (!input.target) {
     return { ok: false, error: "No Entity answers to that resonance name." };

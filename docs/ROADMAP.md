@@ -1,9 +1,10 @@
 # GlimmerFall Arena - Roadmap to a Legit Game
 
 Status: December 2026. Current build is a local, bot-backed 3v3 MOBA with Firebase
-Auth, three music tracks, procedural 3D characters and a device-local social layer.
-This document turns the next round of work into shippable phases, with the bugs
-called out first because they block the social features.
+Auth, a live resonance registry, account friends and requests, nine rotating
+tracks, rigged GLB Entities with a procedural fallback, an item shop, and friend
+chat that is still device-local. This document keeps the phases that remain; the
+finished work is listed under section 0.1.
 
 Constraints:
 
@@ -19,19 +20,23 @@ social, **P3** "legit game" infrastructure.
 
 ## 0. Diagnosis: what is actually wrong today
 
-| Area | Current behaviour | Root cause |
+| Area | Current behaviour | What is left |
 | --- | --- | --- |
-| Space in friend names | Typing a space in the add-friend input recentres the camera instead | `App.tsx` window `keydown` calls `preventDefault()` for `Space` and never checks whether an input is focused |
-| Adding non-existent players | Any typed name becomes a friend and is invited as a bot | `useSocial.addFriend()` accepts any string; there is no account directory or lookup |
-| Resonance vs Gmail | Signing in with Google replaces the chosen name with the Google display name | `EntryGate` copies `user.displayName`; the auto-login effect enters as soon as a display name exists |
-| Audio | One music track, one volume slider; no master bus, no SFX, no mute-per-category, no crossfade | `src/audio/music.ts` is a single `HTMLAudioElement`; settings only have `music` and `musicVolume` |
-| 3D | Procedural box rigs with simple walk/attack swings | `src/render/models.ts` builds primitives; `scene.ts` animates them mathematically; no glTF/AnimationMixer |
-| "Real" multiplayer | Everything is simulated locally; friends are bots | No authoritative room server, no presence, no invites |
-| Client | Settings only in pause, no loading/error states, no focus/input isolation | Single `App.tsx` owns all input and overlay state |
+| Space in friend names | Fixed: `isTypingTarget` guards the global shortcuts, so text fields get Space and the arrow keys | Nothing |
+| Adding non-existent players | Fixed: `resonanceIndex` lookup, a request needs the other account's acceptance | Nothing |
+| Resonance vs Gmail | Fixed: the account resonance wins and the Google name is never used | Nothing |
+| Audio | Nine MP3s in a per-screen rotation, music and SFX volumes, synthesised SFX | No crossfade, no master bus, and music keeps playing in a hidden tab |
+| 3D | Rigged GLB Entities (eight models) with a procedural fallback | Cast and hit clips are not mapped, and models load only when the avatar is built |
+| "Real" multiplayer | Presence only: `/ws` reports the count per arena, matches are local | No authoritative room server, no match invites |
+| Client | Settings in the lobby and the pause menu, an error boundary, load states | No focus trap, no touch camera |
 
 ---
 
-## 1. P0 - Identity, names and friends (do this first)
+## 1. P0 - Identity, names and friends (done)
+
+> Status: done. The typing guard, the two-step gate, the resonance registry and
+the account-only friend requests ship today. This section stays as the record of
+what was wrong and why; do not rebuild it.
 
 ### 1.1 Space bar in the friend-list adder (and all text fields)
 
@@ -599,17 +604,24 @@ simulation and social layer are stable; netcode multiplies every bug.
 
 ## 8. Immediate next ten tasks
 
-1. Add `isTypingTarget` guard in `App.tsx`; verify spaces in friend add.
-2. Add name tests including spaces and normalisation.
-3. Remove `user.displayName` as a resonance source in `EntryGate`/`auth.ts`.
-4. Add `resonances` + `resonanceIndex` collections and the claim transaction.
-5. Build the two-step gate: name first, sign-in second, guest third.
-6. Replace `useSocial.addFriend` with exact account lookup and request state.
-7. Add explicit `BOT_ROSTER` and label every bot slot.
-8. Implement `src/audio/engine.ts` with master/music/sfx buses and v2 settings.
-9. Add a synth SFX MVP for cast, hit, death, level and UI.
-10. Download one CC0 hero + animation set, export one GLB, prove the loader and
-    animator on the vanguard before doing the other three.
+The P0 list that stood here is finished: the typing guard, the name tests, the
+display-name removal, the resonance registry, the two-step gate, the account
+lookup, `BOT_ROSTER`, the audio buses with SFX, and the GLB loader all ship.
+
+What is next, in order:
+
+1. Move friend chat into Firestore with `onSnapshot`, so a thread follows the
+   account instead of the device.
+2. Fix the facts in `README.md` (test count, track format, art and models, the
+   items, the registry, the file layout).
+3. Drop the 25 MB portrait archive from `public/`, which takes it out of `dist`.
+4. Replace the hard-coded online dot with real presence, or remove it.
+5. Add the `firestore` block to `firebase.json` and ignore `.firebase/`.
+6. Split three.js into its own chunk so the first download is not 1.5 MB.
+7. Call `preloadEntityModels` before the lane renders, or delete the helper.
+8. Cache the GLB files for a year on the host, as the MP3s already are.
+9. Add touch camera controls (pinch zoom, two-finger pan, a visible cancel).
+10. Add CI (`npm ci`, `npm test`, `npm run build`) on every push.
 
 ---
 

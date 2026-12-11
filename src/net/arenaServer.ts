@@ -60,7 +60,7 @@ export function readPresence(raw: unknown): number | null {
   return Math.floor(message.players);
 }
 
-export function useArenaServer(arena: string): ArenaPresence {
+export function useArenaServer(arena: string, name?: string): ArenaPresence {
   const [presence, setPresence] = useState<ArenaPresence>(() => ({
     state: "checking",
     players: 0,
@@ -91,7 +91,10 @@ export function useArenaServer(arena: string): ArenaPresence {
         delay = RETRY_START;
         setPresence({ state: "online", players: 0, url });
         try {
-          socket?.send(JSON.stringify({ t: "hello", arena }));
+          const hello: { t: "hello"; arena: string; name?: string } = { t: "hello", arena };
+          const label = name?.trim();
+          if (label) hello.name = label.slice(0, 32);
+          socket?.send(JSON.stringify(hello));
         } catch {
           // The close handler reconnects.
         }
@@ -129,7 +132,7 @@ export function useArenaServer(arena: string): ArenaPresence {
         // The socket was never opened.
       }
     };
-  }, [arena]);
+  }, [arena, name]);
 
   return presence;
 }
