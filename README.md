@@ -114,6 +114,36 @@ Mute and volume live in the Esc menu and persist in `localStorage`. Browsers
 only start audio after a gesture, so the loop begins with the click that enters
 the lobby.
 
+## Install on an iPad
+
+The arena is an installable web app: open it in Safari, then Share → **Add to
+Home Screen**. The gold star icon, the standalone window and the offline shell
+come from `public/manifest.webmanifest`, `public/sw.js` and
+`public/icons/*.png`. Installation needs HTTPS (or localhost), and `npm run dev`
+never registers the service worker.
+
+The worker caches the shell and small build assets; the 25 MB of GLB models and
+the music are fetched live so Safari does not evict the whole cache. The MOBA
+still expects a keyboard and mouse — installing on an iPad does not add touch
+controls.
+
+## Gameplay server
+
+`server/` is the service that runs behind Caddy on the Oracle box: `GET /health`
+and a WebSocket at `/ws`, where a client announces its arena and receives how
+many Entities share it. Matches are still simulated in the browser; the server
+is the transport an authoritative room loop will plug into, and the lobby footer
+shows whether it is reachable.
+
+```bash
+ORACLE_KEY=~/.ssh/id_rsa ./scripts/deploy-arena.sh
+```
+
+That rebuilds the client with `VITE_ARENA_SERVER`, ships it and the server to
+`/opt/glimmerfall-arena`, installs `ws`, writes the systemd unit and the Caddy
+site, reloads Caddy and checks `/health`. The current host is
+<https://arena.79-76-40-148.sslip.io>.
+
 ## Checks
 
 ```bash
