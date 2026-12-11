@@ -1,0 +1,169 @@
+# GLIMMERFALL ARENA
+
+A zero-install, three-lane browser MOBA fought with Entities from the
+**Glimmerfall** card set. Sign in, choose your resonance name, pick an Entity,
+then push minion waves down the top, mid and bot lanes and shatter the enemy
+Nexus before yours falls. Entity select can fill a **3v3** with bots (two
+allied Entities and three enemies, one per lane) or drop to a 1v1 mid lane.
+
+## Signing in
+
+The gate uses the shared Glimmerfall Firebase project (`glimmerfall-shared`),
+the same one the TCG and the other Glimmerfall sites use:
+
+- **Google** through a popup.
+- **Email and password**, where the address must be verified before the lane
+  opens. Verification mails and resends are handled by Firebase Auth.
+- **Resonance name** — saved as the Firebase `displayName` and drawn above your
+  Entity in the lane.
+- **Play offline** exists so the arena still opens without an account; it saves
+  nothing.
+
+Override the project with `VITE_FIREBASE_*` variables (see `.env.example`).
+Before serving the game from a new domain, add that hosting domain under Firebase
+Authentication → Settings → Authorized domains as a **bare hostname** — no
+`https://` and no path. Google sign-in opens a popup and falls back to a
+full-page redirect when the browser or an embedded preview blocks popups.
+
+## Entities and their kits
+
+Abilities are called **Flashes** (Q, W, E) and **Rites** (R). Every one starts
+**unlearned**: your level-1 point can go into Q, W or E, and each level grants
+another point. Q/W/E cap at rank 2, the Rite at rank 2 but only at levels 4 and
+7. Rank 2 is 40 % stronger than rank 1.
+
+| Entity | Faction | Role | Flashes & Rites |
+| --- | --- | --- | --- |
+| **Solari Vanguard** | Solari | Bruiser · melee | Q Sunspire Thrust (dash) · W Solar Guard (shield) · E Radiant Cleave (ring) · R First Dawn (ground blast) |
+| **Emberwing Courier** | Solari | Mage · ranged | Q Burning Road (line) · W Courier's Haste · E Ember Volley (cone) · R Burning Sky (ground blast) |
+| **Citadel Seraph** | Solari | Support · ranged | Q Seraphic Bolt (line) · W Aegis of Dawn (shield) · E Sunspire Bell (heal) · R Sovereign Dawn (damage + self-heal) |
+| **The Nightfall King** | Umbri | Assassin · melee | Q Umbral Step (dash) · W Nightfall Veil (shield) · E Soul Toll (ring) · R Crown of Dusk (ground blast) |
+
+Bots fill the other slots and learn their own ranks; the enemy squad is drawn
+from the other three names.
+
+## Controls
+
+| Input | Action |
+| --- | --- |
+| Left- or right-click | Move to the cursor |
+| A | Attack the hostile nearest the cursor, or one already in range, and flash your attack range |
+| Q W E R | Learn the ability if unlearned, otherwise choose it to cast |
+| Left-click after choosing | Aim and confirm the Flash or Rite; right-click cancels |
+| S | Hold fire and drop the current order |
+| Mouse wheel | Zoom the camera out and in |
+| Pointer at a screen edge | Pan the camera that way; hold longer to accelerate |
+| Space | Recentre the camera on your Entity |
+| Esc | Cancel an aim, otherwise open the pause menu |
+
+Every binding is rebindable in the pause menu, and **Quick cast** can be turned
+on there: with quick cast, a key fires immediately at the cursor instead of
+waiting for a confirming click.
+
+Entities automatically attack enemy minions and Entities that come into range.
+That instinct stops when you press **S** and resumes with the next move or attack
+order.
+
+## Pause vote and pause menu
+
+**Esc** freezes a bot match and opens the menu: Resume, Restart, Choose hero,
+keybindings, Quick cast, music and volume. The HUD also has a **vote pause**
+chip with 5, 10 and 15 minute options. Bots cannot vote, so in a bot match your
+vote carries; the crossing freezes for the chosen duration with a live countdown
+and a **Resume now** button.
+
+## Rules
+
+- Three lanes (top, mid, bot) run between two Nexuses. A minion wave spawns in
+  every lane for each side every 22 seconds (first wave at 5 s): four melee
+  minions and one ranged minion.
+- Each side has one tower per lane (1500 HP, 9 units of range) and one Nexus
+  (2600 HP). A tower prefers minions, then Entities. Destroy the enemy Nexus to
+  win.
+- Entities gain shared XP from nearby minion deaths and a bounty for kills.
+  Levels raise health, mana, attack damage, ability power and armour, up to
+  level 8, and grant an ability point. Death costs a respawn timer of 6 s plus
+  0.75 s per level.
+- Basic attacks are reduced by armour; Flashes and Rites are not.
+- Every basic attack launches a visible projectile: bolts for ranged Entities,
+  short arcs for melee, sparks for ranged minions and beams for towers.
+- Health bars are one segmented bar per unit, with a black line at every 10% of
+  the pool; allies read green, enemies red.
+- The HUD carries allied Entity portraits beside your hero panel. Each portrait
+  has a small orb that stays empty until that ally's **Rite** is learned and off
+  cooldown, then fills green.
+- Enemy bots lane with their wave, trade with minions and your squad, learn and
+  use their kits in range, and retreat toward their Nexus below 28 % health.
+
+The HUD shows both Nexus bars, the clock and wave, your resonance, the Entity
+under it, health / mana / XP, kills / deaths / minions, the four Flashes and
+Rites with ranks, live cooldowns and tooltips, a kill feed, per-side tower
+counts and a fogged minimap with all three lanes.
+
+## Music
+
+Three Google Flow tracks loop in the client, straight from `public/`:
+
+| Screen | Track |
+| --- | --- |
+| Lobby | `Before the Road.wav` |
+| Entity select | `The Choosing.wav` |
+| Battle, menu and result | `The Sundered Road.wav` |
+
+Mute and volume live in the Esc menu and persist in `localStorage`. Browsers
+only start audio after a gesture, so the loop begins with the click that enters
+the lobby.
+
+## Checks
+
+```bash
+npm test         # 26 simulation and name tests
+npm run build    # tsc --noEmit, then vite build
+npm run dev      # http://localhost:5180
+```
+
+`/home` is a small disk, so `scripts/here.mjs` mirrors the source to
+`/tmp/glimmermoba-build`, installs there, and runs the real command in the
+mirror. `node_modules` and `dist` never appear in this folder.
+
+The tests cover the simulation rather than the pixels: waves spawn in all three
+lanes on schedule, allied minions advance, each lane's tower shoots Entities in
+range, line Flashes hit what is in front and miss what is behind, mana and
+cooldowns gate a second cast, abilities start unlearned, the first point buys a
+Flash, the Rite stays locked until level 4, rank 2 hits harder, shields absorb
+before health, armour reduces basic attacks, XP levels an Entity and grants
+points, bots spend theirs, dead Entities respawn, move and attack orders are
+followed, **S holds fire until the next order**, ranged basic attacks spawn a
+projectile, structures take damage, a fallen Nexus ends the match, and an
+undefended lane resolves instead of stalling. Resonance-name validation is
+tested separately.
+
+## Layout
+
+```
+src/game/config.ts     three-lane map, tower/nexus/minion stats, wave and XP tuning
+src/game/math.ts       x/z vectors, steering, segment distance
+src/game/name.ts       resonance-name validation
+src/game/heroes.ts     the four Entities, ranks, Rite gates, ability scaling
+src/game/sim.ts        Entities, orders, abilities, minions, towers, AI, victory
+src/render/models.ts   procedural Entities, minions, towers, Nexus, plates, bars
+src/render/scene.ts    three lanes, camera, picking, aim preview, effects
+src/audio/music.ts     the three looping tracks, mute and volume
+src/ui/EntryGate.tsx   Firebase sign-in, verification and resonance selection
+src/net/auth.ts        Firebase Auth wrapper for the shared project
+src/App.tsx            input, game loop, HUD, minimap, menu, overlays
+src/index.css          the Glimmerfall interface
+```
+
+## Limits, honestly
+
+- **Single player, bots only.** There is no matchmaking, room code or second
+  human, so a "vote" is yours alone and pause timing is local.
+- **No items, shop or jungle.** Progression is XP, ability points and levels.
+- **Resonance names are not unique.** Firebase's `displayName` has no
+  uniqueness constraint; claiming one would need a Firestore collection and
+  rules.
+- **Procedural art.** Entities are built from primitives in the Glimmerfall
+  palette (Solari gold, Umbri violet) — no card art or 3D assets are used.
+- **The music ships as large WAVs.** The three Flow exports total about 100 MB;
+  convert them to MP3/OGG before serving the arena publicly.

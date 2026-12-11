@@ -1,0 +1,180 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isVerifiedOwner(uid) {
+      return isOwner(uid) && request.auth.token.email_verified == true;
+    }
+
+    // Glimmerfall Arena resonance registry helpers.
+    function resonanceExists(uid) {
+      return exists(/databases/$(database)/documents/resonances/$(uid));
+    }
+
+    function isResonanceName(value) {
+      return value is string
+        && value.size() >= 3
+        && value.size() <= 16
+        && value.matches("^[A-Za-z0-9][A-Za-z0-9 _-]{2,15}$");
+    }
+
+    // Global player profile:
+    // - Owner can read their own profile and bootstrap initial unverified doc on signup
+    // - Verified owner can update profile fields (protected currencies/rewards validated)
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid)
+        && request.resource.data.keys().hasAll(['email', 'displayName']);
+      allow update: if isVerifiedOwner(uid)
+        || (isOwner(uid)
+            && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['displayName', 'avatar', 'emailVerified', 'lastSeenWorld', 'updatedAt']));
+      allow delete: if false;
+
+      // Per-world stats across all GlimmerFall realms
+      match /stats/{worldId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isVerifiedOwner(uid)
+          && worldId in ['tcg', 'mmorpg', 'manga', 'idle', 'crypts', 'jrpg', 'tactics', 'arena'];
+        allow delete: if false;
+      }
+
+      // Persistent cross-world quest progress
+      match /quests/{questId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isVerifiedOwner(uid)
+          && request.resource.data.status in ['available', 'in_progress', 'completed']
+          && request.resource.data.progress is number
+          && request.resource.data.target is number
+          && request.resource.data.progress >= 0;
+        allow delete: if false;
+      }
+
+      // Persistent unlocked achievements
+      match /achievements/{achievementId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isVerifiedOwner(uid)
+          && request.resource.data.keys().hasAll(['title', 'worldId', 'unlockedAt']);
+        allow delete: if false;
+      }
+
+      // Shared inventory, cards, titles, and cosmetics
+      match /inventory/{itemId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isVerifiedOwner(uid)
+          && request.resource.data.keys().hasAll(['itemId', 'category']);
+        allow delete: if false;
+      }
+    }
+
+    // Shared world definitions, quest/achievement catalogs, and leaderboards
+    match /worlds/{worldId} {
+      allow read: if true;
+      allow write: if false;
+
+      match /leaderboards/{entryUid} {
+        allow read: if true;
+        allow create, update: if isVerifiedOwner(entryUid)
+          && request.resource.data.uid == entryUid;
+        allow delete: if false;
+      }
+
+      match /{subcollection}/{docId} {
+        allow read: if true;
+        allow write: if false;
+      }
+    }
+
+    // ---------------------------------------------------------------------
+    // Glimmerfall Arena — resonance names, friend requests and friend lists.
+    // Added for the arena; the TCG/other sites do not touch these paths.
+    // ---------------------------------------------------------------------
+
+    match /resonances/{uid} {
+      allow get: if isSignedIn();
+      allow list: if false;
+
+      allow create: if isSignedIn()
+        && isOwner(uid)
+        && request.resource.data.keys().hasOnly(["name", "nameLower", "createdAt", "updatedAt"])
+        && isResonanceName(request.resource.data.name)
+        && request.resource.data.nameLower == request.resource.data.name.lower()
+        && request.resource.data.nameLower.matches("^[a-z0-9][a-z0-9 _-]{2,15}$");
+
+      allow update: if isSignedIn()
+        && isOwner(uid)
+        && request.resource.data.keys().hasOnly(["name", "nameLower", "createdAt", "updatedAt"])
+        && isResonanceName(request.resource.data.name)
+        && request.resource.data.nameLower == request.resource.data.name.lower()
+        && request.resource.data.nameLower.matches("^[a-z0-9][a-z0-9 _-]{2,15}$")
+        && request.resource.data.createdAt == resource.data.createdAt;
+
+      allow delete: if false;
+    }
+
+    match /resonanceIndex/{key} {
+      allow get: if isSignedIn();
+      allow list: if false;
+
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly(["uid"])
+        && request.resource.data.uid == request.auth.uid
+        && !exists(/databases/$(database)/documents/resonanceIndex/$(key));
+
+      // Re-claiming your own name (idempotent write) is allowed.
+      allow update: if isSignedIn()
+        && request.resource.data.keys().hasOnly(["uid"])
+        && request.resource.data.uid == request.auth.uid
+        && resource.data.uid == request.auth.uid;
+
+      // A rename releases only the caller's own old key.
+      allow delete: if isSignedIn()
+        && resonanceExists(request.auth.uid)
+        && get(/databases/$(database)/documents/resonances/$(request.auth.uid)).data.nameLower == key;
+    }
+
+    match /friendRequests/{toUid}/incoming/{fromUid} {
+      allow get, list: if isSignedIn() && isOwner(toUid);
+      allow create, update: if isSignedIn()
+        && isOwner(fromUid)
+        && fromUid != toUid
+        && resonanceExists(toUid)
+        && resonanceExists(fromUid)
+        && request.resource.data.keys().hasOnly(["name", "at"])
+        && isResonanceName(request.resource.data.name);
+
+      allow delete: if isSignedIn() && (isOwner(toUid) || isOwner(fromUid));
+    }
+
+    match /friends/{uid}/list/{friendUid} {
+      allow get, list: if isSignedIn() && isOwner(uid);
+
+      // Acceptance is the only path that creates both sides. The matching incoming
+      // request must still exist when the transaction commits, so a client cannot
+      // write itself a friend without the other account's consent.
+      allow create, update: if isSignedIn()
+        && (isOwner(uid) || isOwner(friendUid))
+        && resonanceExists(uid)
+        && resonanceExists(friendUid)
+        && request.resource.data.keys().hasOnly(["name", "since"])
+        && isResonanceName(request.resource.data.name)
+        && (
+          (isOwner(uid)
+            && exists(/databases/$(database)/documents/friendRequests/$(uid)/incoming/$(friendUid)))
+          || (isOwner(friendUid)
+            && exists(/databases/$(database)/documents/friendRequests/$(friendUid)/incoming/$(uid)))
+        );
+
+      // Either side can end the friendship, and both list documents are removed.
+      allow delete: if isSignedIn() && (isOwner(uid) || isOwner(friendUid));
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "glimmerfall-arena-server",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Health and WebSocket presence for Glimmerfall Arena on the Oracle box.",
+  "main": "index.mjs",
+  "scripts": {
+    "start": "node index.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

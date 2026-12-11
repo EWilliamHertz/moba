@@ -1,0 +1,1967 @@
+/* ============================================= 0.95 settings & armory pass */
+
+/* The lobby panel is the scroll container on small screens: overflow:hidden
+   used to clip the arena picker and Play row below the fold. */
+.queue-panel {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #2a3541 transparent;
+}
+
+/* ---------------------------------------------- play -> map -> mode flow */
+.map-select {
+  max-height: min(90dvh, 720px);
+}
+
+.map-select-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin: 2px 0 10px;
+}
+
+.map-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 150px;
+  padding: 12px 13px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background:
+    radial-gradient(120% 90% at 15% 0%, rgba(56, 189, 248, 0.1), transparent 55%),
+    linear-gradient(160deg, rgba(20, 28, 40, 0.96), rgba(7, 10, 16, 0.98));
+  color: var(--ink);
+  text-align: left;
+  transition: border-color 140ms ease, transform 140ms ease, box-shadow 140ms ease;
+}
+
+.map-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.map-card.on {
+  border-color: rgba(242, 169, 0, 0.6);
+  box-shadow: 0 0 0 1px rgba(242, 169, 0, 0.28), 0 18px 50px -34px #000;
+}
+
+.map-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 24px 24px;
+  mask-image: linear-gradient(200deg, #000, transparent 70%);
+  pointer-events: none;
+}
+
+.map-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+.map-card-tag {
+  font-size: 0.46rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #7f93a8;
+}
+
+.map-card b {
+  font-size: clamp(0.92rem, 1.7vw, 1.14rem);
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+  color: #f2f7fc;
+}
+
+.map-card-blurb {
+  font-size: 0.58rem;
+  line-height: 1.45;
+  color: #9fb0c4;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.map-card-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+.map-card-facts i {
+  padding: 2px 6px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  font-style: normal;
+  font-size: 0.46rem;
+  letter-spacing: 0.04em;
+  color: #c9d6e4;
+}
+
+.map-card-go {
+  margin-top: 2px;
+  font-size: 0.5rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--gold-soft);
+}
+
+.setup-arena {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(4, 8, 13, 0.6);
+  text-align: left;
+}
+
+.setup-arena-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.setup-arena-copy b {
+  font-size: 0.82rem;
+}
+
+.setup-arena-copy small {
+  font-size: 0.56rem;
+  color: #7f93a8;
+}
+
+.setup-arena .small-btn {
+  flex: 0 0 auto;
+}
+
+@media (max-width: 900px) {
+  .map-select-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .map-card {
+    min-height: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .map-select-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ------------------------------------------- rig streaming + control states */
+.rig-chip {
+  color: #9fd8ff;
+  border-color: rgba(96, 165, 250, 0.4) !important;
+  background: rgba(56, 189, 248, 0.1) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.status-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 3px;
+}
+
+.status-chip {
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  font-size: 0.46rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #dbe6f2;
+  background: rgba(8, 12, 18, 0.75);
+}
+
+.status-chip.rooted {
+  border-color: rgba(248, 113, 113, 0.6);
+  color: #fecaca;
+  background: rgba(127, 29, 29, 0.35);
+}
+
+.status-chip.silenced {
+  border-color: rgba(167, 139, 250, 0.6);
+  color: #ddd6fe;
+  background: rgba(76, 29, 149, 0.3);
+}
+
+.status-chip.slowed {
+  border-color: rgba(56, 189, 248, 0.6);
+  color: #bae6fd;
+  background: rgba(12, 74, 110, 0.35);
+}
+
+/* ------------------------------------------------ settings sub-navigation */
+.settings-subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 2px 0 8px;
+}
+
+.settings-subtab {
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(9, 13, 20, 0.78);
+  color: #8fa0b4;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transition: background 130ms ease, border-color 130ms ease, color 130ms ease;
+}
+
+.settings-subtab:hover {
+  border-color: rgba(255, 255, 255, 0.18);
+  color: var(--ink);
+}
+
+.settings-subtab.on {
+  border-color: rgba(242, 169, 0, 0.55);
+  background: rgba(242, 169, 0, 0.14);
+  color: var(--gold-soft);
+}
+
+.settings-card-wide {
+  grid-column: 1 / -1;
+}
+
+/* ------------------------------------------------- pause: quit on any page */
+.pause-quit-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 10px;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 9px;
+  background: rgba(8, 11, 16, 0.6);
+  text-align: left;
+}
+
+.pause-quit {
+  flex: 0 0 auto;
+  border-color: rgba(248, 113, 113, 0.45) !important;
+  color: #fca5a5 !important;
+}
+
+.pause-quit:hover {
+  border-color: rgba(248, 113, 113, 0.8) !important;
+  background: rgba(127, 29, 29, 0.28) !important;
+  color: #fecaca !important;
+}
+
+.pause-quit-row small {
+  font-size: 0.52rem;
+  line-height: 1.4;
+  color: #6f8296;
+}
+
+/* ---------------------------------------- scoreboard: unscouted enemies */
+.scoreboard-row.last-seen {
+  opacity: 0.5;
+}
+
+.scoreboard-row.last-seen .score-name b::after {
+  content: " · last seen";
+  font-size: 0.46rem;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  color: #7f93a8;
+}
+
+/* ------------------------------------- HoN-style armory: rail - grid - sheet */
+.arm-body {
+  display: grid;
+  grid-template-columns: 156px minmax(0, 1fr) 312px;
+  flex: 1;
+  min-height: 0;
+}
+
+.arm-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 8px;
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
+  background: #090c11;
+}
+
+.arm-rail-title {
+  padding: 0 9px 6px;
+  font-size: 0.48rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #61758a;
+}
+
+.arm-rail-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: #93a4b6;
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  text-align: left;
+}
+
+.arm-rail-item:hover {
+  background: #12181f;
+  color: #e6eef7;
+}
+
+.arm-rail-item.active {
+  border-color: rgba(242, 169, 0, 0.4);
+  background: #191f27;
+  color: #ffd98a;
+}
+
+.arm-rail-item i {
+  font-style: normal;
+  font-size: 0.58rem;
+  color: #64748a;
+}
+
+.arm-rail-item.active i {
+  color: #c9a45f;
+}
+
+.arm-rail-slots {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 0.52rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #6d7d8f;
+}
+
+.arm-rail-slots b {
+  font-size: 0.72rem;
+  color: #d9e4ef;
+}
+
+.arm-rail-hint {
+  margin-top: auto;
+  padding-top: 10px;
+  font-size: 0.55rem;
+  line-height: 1.5;
+  color: #55636f;
+}
+
+.arm-grid-wrap {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.arm-grid-head {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 9px 12px 7px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  background: #0b0f14;
+}
+
+.arm-grid-head b {
+  font-size: 0.66rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #dbe6f2;
+}
+
+.arm-grid-head small {
+  font-size: 0.54rem;
+  color: #6f8296;
+}
+
+.arm-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 6px;
+  align-content: start;
+  padding: 10px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #2a3541 transparent;
+}
+
+.arm-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 5px;
+  background: linear-gradient(180deg, #0e131a, #0a0e13);
+  color: #c9d6e4;
+  text-align: left;
+  transition: border-color 120ms ease, background 120ms ease, transform 120ms ease;
+}
+
+.arm-tile:hover {
+  border-color: rgba(255, 255, 255, 0.22);
+  transform: translateY(-1px);
+}
+
+.arm-tile.selected {
+  border-color: var(--shop-accent, rgba(242, 169, 0, 0.6));
+  background: linear-gradient(180deg, #151d27, #0c1219);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--shop-accent) 45%, transparent);
+}
+
+.arm-tile.owned {
+  background: linear-gradient(180deg, #101a16, #0b1114);
+}
+
+.arm-tile-art {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 3px;
+  background: #05080b;
+}
+
+.arm-tile-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.arm-tile-tier,
+.arm-tile-owned {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-style: normal;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.arm-tile-tier {
+  top: 3px;
+  right: 3px;
+  padding: 2px 4px;
+  border-radius: 2px;
+  background: rgba(6, 8, 12, 0.86);
+  color: #ffd98a;
+  font-size: 0.46rem;
+  letter-spacing: 0.06em;
+}
+
+.arm-tile-owned {
+  bottom: 3px;
+  left: 3px;
+  width: 15px;
+  height: 15px;
+  border-radius: 999px;
+  background: rgba(47, 143, 104, 0.9);
+  color: #eafff5;
+  font-size: 0.55rem;
+}
+
+.arm-tile b {
+  overflow: hidden;
+  font-size: 0.58rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.arm-tile small {
+  font-size: 0.54rem;
+  color: #ffd98a;
+}
+
+.arm-tile.affordable small {
+  color: #86efac;
+}
+
+.arm-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 12px;
+  overflow-y: auto;
+  background: linear-gradient(180deg, #0d1218, #090c11);
+  scrollbar-width: thin;
+}
+
+.arm-detail-head {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.arm-detail-art {
+  display: block;
+  width: 64px;
+  height: 64px;
+  flex: none;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 4px;
+  background: #05080b;
+}
+
+.arm-detail-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.arm-detail-head h3 {
+  margin: 0;
+  font-size: 0.92rem;
+  letter-spacing: 0.02em;
+  color: #f2f7fc;
+}
+
+.arm-detail-head p {
+  margin: 2px 0 5px;
+  font-size: 0.56rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #7f93a8;
+}
+
+.arm-detail-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.arm-detail-tags span {
+  padding: 1px 5px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 2px;
+  font-size: 0.46rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #93a4b6;
+}
+
+.arm-detail-tags span.tier {
+  border-color: rgba(242, 169, 0, 0.5);
+  color: #ffd98a;
+}
+
+.arm-detail-copy {
+  margin: 0;
+  font-size: 0.62rem;
+  line-height: 1.6;
+  color: #9fb0c4;
+}
+
+.arm-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.arm-stats span {
+  padding: 3px 7px;
+  border: 1px solid rgba(242, 169, 0, 0.22);
+  border-radius: 3px;
+  background: rgba(242, 169, 0, 0.07);
+  font-size: 0.54rem;
+  font-weight: 700;
+  color: #ffd98a;
+}
+
+.arm-build {
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.arm-build-label {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 0.46rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #61758a;
+}
+
+.arm-build-path {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.arm-build-node {
+  padding: 3px 6px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 3px;
+  font-size: 0.52rem;
+  color: #c9d6e4;
+}
+
+.arm-build-path.owned .arm-build-node {
+  border-color: rgba(47, 143, 104, 0.6);
+  color: #bfffe4;
+}
+
+.arm-build-node.current {
+  border-color: rgba(242, 169, 0, 0.55);
+  color: #ffd98a;
+}
+
+.arm-build-path i {
+  font-style: normal;
+  color: #64748a;
+}
+
+.arm-build-path small {
+  flex-basis: 100%;
+  font-size: 0.5rem;
+  color: #6f8296;
+}
+
+.arm-build-none {
+  margin: 0;
+  font-size: 0.54rem;
+  line-height: 1.5;
+  color: #6f8296;
+}
+
+.arm-buy {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.arm-price {
+  display: block;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #ffd98a;
+}
+
+.arm-buy small {
+  display: block;
+  font-size: 0.5rem;
+  line-height: 1.4;
+  color: #6f8296;
+}
+
+.arm-buy-btn {
+  min-width: 108px;
+  padding: 9px 12px;
+  font-size: 0.62rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.arm-buy-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* ------------------------------------------------ armory recipes & selling */
+.shop-respawn {
+  padding: 3px 8px;
+  border: 1px solid rgba(248, 113, 113, 0.4);
+  border-radius: 999px;
+  font-size: 0.5rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #fca5a5;
+  background: rgba(120, 24, 24, 0.25);
+  white-space: nowrap;
+}
+
+.arm-build-node-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.arm-build-node.owned {
+  border-color: rgba(47, 143, 104, 0.6);
+  color: #bfffe4;
+}
+
+.arm-sell-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.arm-sell-row > span {
+  font-size: 0.5rem;
+  line-height: 1.4;
+  color: #6f8296;
+}
+
+.arm-sell-btn {
+  flex: 0 0 auto;
+  padding: 6px 10px;
+  font-size: 0.54rem;
+  letter-spacing: 0.06em;
+}
+
+/* ------------------------------------------------ pause quit confirmation */
+.pause-quit-row.armed {
+  flex-wrap: wrap;
+  border-color: rgba(248, 113, 113, 0.5);
+  background: rgba(62, 14, 14, 0.55);
+}
+
+/* ------------------------------------------------ scoreboard last-seen key */
+.scoreboard-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.scoreboard-foot .legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #8ea2b6;
+}
+
+.legend-swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.35);
+  opacity: 0.5;
+}
+
+@media (max-width: 900px) {
+  .arm-body {
+    grid-template-columns: 118px minmax(0, 1fr);
+  }
+  .arm-detail {
+    grid-column: 1 / -1;
+    max-height: 34vh;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+  }
+  .arm-grid {
+    grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+  }
+  .arm-rail-hint {
+    display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .pause-quit-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .pause-quit {
+    width: 100%;
+  }
+  .settings-subtab {
+    flex: 1;
+    text-align: center;
+  }
+}
+
+/* ============================================= build 0.97 target inspector */
+
+/* The old nexus bars and the top-left chip stack are gone. The top edges now
+   hold clickable portraits: green for allies, red for enemies in sight. */
+.roster {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  pointer-events: auto;
+}
+
+.enemy-roster {
+  justify-content: flex-end;
+}
+
+.roster-empty {
+  font-size: 0.52rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #6f8093;
+  text-shadow: 0 1px 6px #000;
+}
+
+.roster-unit {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 9px;
+  border: 1px solid rgba(72, 224, 164, 0.55);
+  background: rgba(6, 14, 12, 0.8);
+  cursor: pointer;
+  pointer-events: auto;
+  transition: transform 120ms ease, box-shadow 120ms ease, border-color 120ms ease;
+}
+
+.roster-unit img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.roster-unit.enemy {
+  border-color: rgba(248, 113, 113, 0.6);
+  background: rgba(18, 8, 10, 0.8);
+}
+
+.roster-unit:hover {
+  transform: translateY(-1px);
+  border-color: rgba(255, 255, 255, 0.5);
+}
+
+.roster-unit.on {
+  border-color: #ffe6a3;
+  box-shadow: 0 0 0 2px rgba(255, 230, 163, 0.35), 0 8px 20px -10px #000;
+}
+
+.roster-unit.down {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+
+.roster-level {
+  position: absolute;
+  left: 2px;
+  bottom: 3px;
+  min-width: 14px;
+  padding: 0 2px;
+  border-radius: 3px;
+  background: rgba(4, 7, 10, 0.9);
+  font-size: 0.48rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #dbe6f2;
+}
+
+.roster-hp {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 0;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: #1b2734;
+}
+
+.roster-hp i {
+  display: block;
+  height: 100%;
+  background: #48e0a4;
+  transition: width 160ms linear;
+}
+
+.roster-unit.enemy .roster-hp i {
+  background: #f87171;
+}
+
+/* Target card: the cleared top-left corner now shows whoever was clicked. */
+.inspect-card {
+  position: absolute;
+  top: 74px;
+  left: 20px;
+  width: 258px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: linear-gradient(180deg, rgba(13, 19, 27, 0.94), rgba(6, 10, 15, 0.96));
+  box-shadow: 0 20px 44px -30px #000;
+  backdrop-filter: blur(6px);
+  pointer-events: auto;
+  text-align: left;
+}
+
+.inspect-card.enemy {
+  border-color: rgba(248, 113, 113, 0.35);
+}
+
+.inspect-card.ally {
+  border-color: rgba(72, 224, 164, 0.3);
+}
+
+.inspect-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.inspect-art {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 auto;
+  overflow: hidden;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.inspect-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.inspect-head b {
+  display: block;
+  font-size: 0.76rem;
+  letter-spacing: 0.02em;
+  color: #f2f7fc;
+}
+
+.inspect-head small {
+  display: block;
+  font-size: 0.5rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #7f93a8;
+}
+
+.inspect-close {
+  margin-left: auto;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  border: 1px solid var(--line);
+  background: rgba(8, 12, 18, 0.7);
+  color: #93a6ba;
+  font-size: 0.8rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.inspect-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 8px 0 5px;
+}
+
+.inspect-bar {
+  display: block;
+  height: 5px;
+  border-radius: 3px;
+  background: #1a2532;
+  overflow: hidden;
+}
+
+.inspect-bar i {
+  display: block;
+  height: 100%;
+  transition: width 160ms linear;
+}
+
+.inspect-bar.hp i {
+  background: linear-gradient(90deg, #1f9c6d, #48e0a4);
+}
+
+.inspect-card.enemy .inspect-bar.hp i {
+  background: linear-gradient(90deg, #9c1f2a, #f87171);
+}
+
+.inspect-bar.mana i {
+  background: linear-gradient(90deg, #1d4ed8, #60a5fa);
+}
+
+.inspect-vitals {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 4px;
+  font-size: 0.5rem;
+  color: #8ea2b6;
+  font-variant-numeric: tabular-nums;
+}
+
+.inspect-vitals b {
+  color: #dfe9f4;
+}
+
+.inspect-stats {
+  display: flex;
+  gap: 10px;
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  font-size: 0.5rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #6f8296;
+}
+
+.inspect-stats b {
+  color: #cbd8e6;
+}
+
+.inspect-down {
+  margin: 5px 0 0;
+  font-size: 0.5rem;
+  color: #fca5a5;
+}
+
+.inspect-record {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr;
+  gap: 4px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  font-size: 0.5rem;
+  color: #6f8296;
+}
+
+.inspect-record b {
+  display: block;
+  font-size: 0.62rem;
+  color: #dbe6f2;
+}
+
+.inspect-record small {
+  font-size: 0.44rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.inspect-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-top: 6px;
+}
+
+.inspect-items i {
+  padding: 2px 5px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 3px;
+  font-style: normal;
+  font-size: 0.44rem;
+  color: #a9bacb;
+}
+
+/* Battle controls moved off the top-left and onto the right edge as icons. */
+.hud-tools {
+  position: absolute;
+  right: 20px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  pointer-events: auto;
+}
+
+.hud-tool {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: rgba(8, 12, 18, 0.78);
+  color: #b9c8d8;
+  font-family: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.hud-tool:hover {
+  border-color: rgba(255, 230, 163, 0.5);
+  color: #ffe6a3;
+}
+
+.hud-tool.on {
+  border-color: rgba(242, 169, 0, 0.65);
+  color: #ffd98a;
+  background: rgba(60, 42, 0, 0.5);
+}
+
+.hud-tool.off {
+  opacity: 0.55;
+}
+
+.hud-tool:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.hud-tool.rigs {
+  width: auto;
+  height: auto;
+  padding: 3px 5px;
+  font-size: 0.46rem;
+  color: #9fd8ff;
+}
+
+.hud-tool-count {
+  position: absolute;
+  right: -5px;
+  top: -5px;
+  min-width: 14px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: #0d1520;
+  border: 1px solid rgba(242, 169, 0, 0.6);
+  font-size: 0.44rem;
+  color: #ffd98a;
+}
+
+.hud-tools .vote-wrap {
+  position: relative;
+}
+
+.hud-tools .vote-pop {
+  left: auto;
+  right: calc(100% + 8px);
+  top: 0;
+}
+
+/* Seven-rank Rites need a bar, not seven pips. */
+.ability-ranks {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: auto;
+}
+
+.ability-ranks > i {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: #33414f;
+  overflow: hidden;
+}
+
+.ability-ranks > i b {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #a67a00, var(--gold-soft));
+  transition: width 160ms linear;
+}
+
+.ability-ranks em {
+  font-style: normal;
+  font-size: 0.44rem;
+  letter-spacing: 0.02em;
+  color: #8fa2b6;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 720px) {
+  .roster-unit {
+    width: 34px;
+    height: 34px;
+  }
+  .inspect-card {
+    top: 66px;
+    width: 226px;
+  }
+}
+
+@media (max-height: 640px) {
+  .inspect-card {
+    top: 62px;
+  }
+  .hud-tool {
+    width: 28px;
+    height: 28px;
+  }
+}
+
+/* ==================================== build 0.98 respawn clock + gold meter */
+
+/* A dead portrait keeps its art dimmed, but the respawn clock stays bright. */
+.roster-unit.down {
+  opacity: 0.9;
+}
+
+.roster-unit.down img {
+  opacity: 0.35;
+  filter: grayscale(1);
+}
+
+.roster-respawn {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 1.15rem;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: #ffd9d1;
+  text-shadow:
+    0 2px 6px #000,
+    0 0 12px rgba(255, 80, 80, 0.55);
+  background: radial-gradient(circle at 50% 45%, rgba(30, 6, 8, 0.6), rgba(6, 2, 3, 0.25));
+  pointer-events: none;
+}
+
+.ally-card.down {
+  opacity: 1;
+  filter: none;
+}
+
+.ally-card.down .ally-portrait img {
+  opacity: 0.35;
+  filter: grayscale(1);
+}
+
+.ally-card.down .ally-bars {
+  opacity: 0.5;
+}
+
+.ally-respawn {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 0.95rem;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: #ffd9d1;
+  text-shadow:
+    0 2px 5px #000,
+    0 0 10px rgba(255, 80, 80, 0.5);
+  background: radial-gradient(circle, rgba(30, 6, 8, 0.68), rgba(8, 2, 4, 0.4));
+  pointer-events: none;
+}
+
+.gold-rate {
+  font-size: 0.5rem;
+  letter-spacing: 0.02em;
+  color: #8fd8b0;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 720px) {
+  .roster-respawn {
+    font-size: 1rem;
+  }
+}
+
+/* ================================= build 0.99 armory lineage strip */
+
+/* Sits directly under the shop header: the selected relic's foundations on
+   the left, the relic itself, and everything it can ascend into on the right.
+   Each chip is a button, so the whole tree can be walked from the top bar. */
+.arm-lineage {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+  padding: 8px 14px;
+  overflow-x: auto;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  background:
+    linear-gradient(90deg, rgba(12, 17, 24, 0.98), rgba(17, 24, 33, 0.98) 48%, rgba(12, 17, 24, 0.98));
+  scrollbar-width: thin;
+  scrollbar-color: #2a3541 transparent;
+}
+
+.arm-lineage-title {
+  flex: 0 0 auto;
+  font-size: 0.46rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #61758a;
+}
+
+.arm-lineage-track {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.arm-lineage-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: 0 0 auto;
+  padding: 3px 9px 3px 3px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 5px;
+  background: #0a0f15;
+  color: #c9d6e4;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease, transform 120ms ease;
+}
+
+.arm-lineage-chip img {
+  display: block;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  object-fit: cover;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 3px;
+  background: #05080b;
+}
+
+.arm-lineage-chip b {
+  display: block;
+  font-size: 0.56rem;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.arm-lineage-chip small {
+  display: block;
+  font-size: 0.46rem;
+  line-height: 1.25;
+  white-space: nowrap;
+  color: #6f8296;
+}
+
+.arm-lineage-chip:hover {
+  border-color: rgba(255, 255, 255, 0.32);
+  background: #121a23;
+  transform: translateY(-1px);
+}
+
+.arm-lineage-chip.current {
+  border-color: var(--shop-accent, rgba(242, 169, 0, 0.6));
+  background: linear-gradient(180deg, #1b2431, #0d1319);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--shop-accent) 40%, transparent);
+}
+
+.arm-lineage-chip.current b {
+  color: #ffd98a;
+}
+
+.arm-lineage-chip.owned {
+  border-color: rgba(47, 143, 104, 0.55);
+}
+
+.arm-lineage-chip.owned small {
+  color: #86efac;
+}
+
+.arm-lineage-arrow {
+  flex: 0 0 auto;
+  font-style: normal;
+  font-size: 0.72rem;
+  color: #64748a;
+}
+
+.arm-lineage-op {
+  flex: 0 0 auto;
+  font-style: normal;
+  font-size: 0.46rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #7f93a8;
+}
+
+.arm-lineage-root,
+.arm-lineage-end {
+  flex: 0 0 auto;
+  padding: 5px 8px;
+  border: 1px dashed rgba(255, 255, 255, 0.14);
+  border-radius: 5px;
+  font-size: 0.48rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #6f8296;
+  white-space: nowrap;
+}
+
+.arm-lineage-end {
+  color: #5f7183;
+}
+
+.arm-lineage.empty p {
+  margin: 0;
+  font-size: 0.54rem;
+  color: #6f8296;
+}
+
+/* Build-path names are links now, so they need a button reset. */
+.arm-build-node {
+  background: transparent;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.arm-build-node:hover {
+  border-color: rgba(242, 169, 0, 0.6);
+  color: #ffd98a;
+}
+
+@media (max-width: 720px) {
+  .arm-lineage {
+    padding: 6px 10px;
+  }
+  .arm-lineage-chip small {
+    display: none;
+  }
+  .arm-lineage-title {
+    display: none;
+  }
+}
+
+/* ================================= build 1.01: one armory layout, always */
+
+/*
+ * The shop used to jump the moment it opened and again on every selection.
+ * Three scrollbars were doing it: the panel was 86vh tall inside a padded
+ * overlay, so it overflowed and dragged the overlay's scrollbar in and out;
+ * the lineage strip toggled a horizontal scrollbar, changing its own height;
+ * and the grid's scrollbar changed how many 96px columns fit. Each of those
+ * reflowed every tile. All three now have reserved, fixed space, so the panel
+ * and the grid hold one layout from the first frame to the last.
+ */
+/*
+ * It also looked like the panel grew outward from the centre on open. That was
+ * the centering itself: .shop-overlay is a grid with justify-content: center,
+ * which sizes the auto column to the panel's contents, so the panel's
+ * width: 100% resolved against its own content and widened as the grid, chips
+ * and text laid out. One definite full-width column pins the panel to the
+ * overlay width, and justify-items: center keeps the 1040px max centered.
+ */
+.shop-overlay {
+  padding: 12px;
+  overflow: hidden;
+  grid-template-columns: minmax(0, 1fr);
+  justify-content: stretch;
+  justify-items: center;
+}
+
+.shop-panel {
+  width: 100%;
+  max-width: 1040px;
+  height: 100%;
+  max-height: 760px;
+}
+
+.arm-body {
+  overflow: hidden;
+}
+
+/* Fixed height: the chip row scrolls inside it, and the strip never grows. */
+.arm-lineage {
+  height: 62px;
+  min-height: 62px;
+  max-height: 62px;
+  padding: 6px 14px;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.arm-lineage-track {
+  flex: 1 1 auto;
+  height: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: #2a3541 transparent;
+}
+
+/* Reserved gutter: the grid keeps the same column count whether or not the
+   current department is tall enough to scroll. */
+.arm-grid {
+  scrollbar-gutter: stable;
+}
+
+.arm-detail {
+  scrollbar-gutter: stable;
+}
+
+.arm-lineage.empty p {
+  margin: 0;
+}
+
+.ability-tip .tip-selfcast {
+  color: #9fd8ff;
+}
+
+/* A focused 12px search field makes iOS zoom the whole page, which reads as
+   the shop resizing itself on open. 16px keeps the viewport still. */
+@media (pointer: coarse) {
+  .shop-search input {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 900px) {
+  .arm-lineage {
+    height: 56px;
+    min-height: 56px;
+    max-height: 56px;
+  }
+}
+
+/* ================================= build 1.03: draughts above the grid */
+
+/*
+ * Health and mana potions are the one purchase a player repeats all match, so
+ * they sit above the grid instead of inside a department: no tab to open, no
+ * scroll to find them. Fixed height keeps the armory below from shifting.
+ */
+.arm-draughts {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  background: linear-gradient(180deg, #10161d, #0b0f14);
+}
+
+.arm-draughts-title {
+  flex: 0 0 auto;
+  font-size: 0.48rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #61758a;
+}
+
+.arm-draughts-row {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 8px;
+  min-width: 0;
+}
+
+.arm-draught {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 6px 4px 4px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 5px;
+  background: rgba(6, 10, 14, 0.72);
+  box-shadow: inset 2px 0 0 var(--shop-accent, rgba(255, 255, 255, 0.2));
+}
+
+.arm-draught img {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 4px;
+  background: #05080b;
+  object-fit: cover;
+}
+
+.arm-draught-copy {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.arm-draught-copy b,
+.arm-draught-copy small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.arm-draught-copy b {
+  font-size: 0.66rem;
+  letter-spacing: 0.04em;
+  color: #e6eef7;
+}
+
+.arm-draught-copy small {
+  font-size: 0.52rem;
+  color: #7f93a8;
+}
+
+.arm-draught-buy {
+  flex: 0 0 auto;
+  padding: 5px 9px;
+  font-size: 0.56rem;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  .arm-draughts {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 5px;
+    padding: 6px 10px;
+  }
+  .arm-draughts-title {
+    display: none;
+  }
+  .arm-draughts-row {
+    flex-direction: row;
+  }
+  .arm-draught-copy small {
+    display: none;
+  }
+}
+
+/* ============================================= 1.04 floating combat text */
+
+/* The lane had no damage feedback at all: players read health bars to guess
+   whether a hit landed. These numbers live in a DOM layer above the canvas
+   (z 2, under the HUD's z 3) rather than as three.js sprites because text
+   stays crisp at any pixel ratio, the palette is plain CSS, and a fixed pool
+   of spans can be capped without touching the scene graph. The pool lives in
+   src/ui/combatText.ts. The base state is invisible; only .live animates, so
+   a recycled span can replay the keyframes cleanly. */
+.combat-text-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.combat-text {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  transform: translate(-50%, -50%);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+  color: #f6e7c1;
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.9),
+    0 0 7px rgba(0, 0, 0, 0.75);
+  will-change: transform, opacity;
+}
+
+.combat-text.live {
+  animation: combat-text-rise 820ms cubic-bezier(0.16, 0.7, 0.3, 1) forwards;
+}
+
+/* A quick scale pop on the first frames, then a steady lift; --dx and --dy
+   carry the per-unit stagger so five hits in a row stay readable. */
+@keyframes combat-text-rise {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) translate(0, 6px) scale(0.72);
+  }
+  14% {
+    opacity: 1;
+    transform: translate(-50%, -50%) translate(calc(var(--dx, 0px) * 0.25), calc(var(--dy, 0px) - 7px))
+      scale(1.08);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) translate(var(--dx, 0px), calc(var(--dy, 0px) - 52px))
+      scale(0.94);
+  }
+}
+
+/* Colour by source: bone white for physical swings, arcane cyan for
+   abilities, deep red and heavier for true/execute damage, green for heals,
+   blue for shield absorb, azure for mana. */
+.combat-text.tone-attack {
+  color: #f6e7c1;
+}
+
+.combat-text.tone-ability {
+  color: #7fe6ff;
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.9),
+    0 0 9px rgba(56, 189, 248, 0.55);
+}
+
+.combat-text.tone-true {
+  color: #ff5f5f;
+  font-size: 20px;
+  font-weight: 900;
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.95),
+    0 0 11px rgba(255, 40, 40, 0.6);
+}
+
+.combat-text.tone-heal {
+  color: #6ee7a8;
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.9),
+    0 0 8px rgba(52, 211, 153, 0.45);
+}
+
+.combat-text.tone-shield {
+  color: #8ab8ff;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.combat-text.tone-mana {
+  color: #5fc6ff;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* Hook for build 1.05 crits: gold, 1.4x the base size, a longer pop. */
+.combat-text.tone-crit {
+  color: #ffcf4d;
+  font-size: 21px;
+  font-weight: 900;
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.95),
+    0 0 12px rgba(255, 190, 40, 0.65);
+  animation-duration: 900ms;
+}
+
+@media (pointer: coarse) {
+  .combat-text {
+    font-size: 17px;
+  }
+  .combat-text.tone-true {
+    font-size: 22px;
+  }
+  .combat-text.tone-crit {
+    font-size: 23px;
+  }
+}
+
+/* ============================================= 1.05 crits, channels, roster */
+
+/* Crits reuse the gold hook staged in 1.04; the new work is making a Rite's
+   commitment readable. The cast bar lives between the "Flashes & Rites"
+   caption and the four slots, so pressing R and then walking away shows the
+   bar disappearing in the same glance. Gold rather than the Entity tint,
+   because gold is the game's language for "this one is a commitment". */
+.rite-cast {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 2px 8px;
+  width: 208px;
+  padding: 4px 9px 6px;
+  border: 1px solid rgba(242, 169, 0, 0.45);
+  border-radius: 8px;
+  background: rgba(12, 9, 4, 0.85);
+  box-shadow: 0 0 18px -8px rgba(242, 169, 0, 0.7);
+  pointer-events: none;
+}
+
+.rite-cast-name {
+  overflow: hidden;
+  font-size: 0.5rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #ffd98a;
+}
+
+.rite-cast-time {
+  font-size: 0.5rem;
+  font-variant-numeric: tabular-nums;
+  color: #fff3cf;
+}
+
+.rite-cast i {
+  grid-column: 1 / -1;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.rite-cast b {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #f2a900, #fff0bf);
+  transition: width 90ms linear;
+}
+
+/* The Rite slot is the one that costs 110+ mana and 55 s: give it a gold rule
+   so the four buttons do not read as the same kind of button. */
+.abilities .ability-slot:last-child .ability {
+  border-color: rgba(242, 169, 0, 0.4);
+}
+
+.abilities .ability-slot:last-child .ability-key {
+  color: #ffd98a;
+}
+
+/* Tooltip line that says "Instant" or "Channel 1.0 s, and here is what breaks
+   it". Players read tooltips far more than tutorials. */
+.tip-cast {
+  display: block;
+  margin-top: 3px;
+  color: #e8c46a;
+  letter-spacing: 0.01em;
+}
+
+/* Flash / Rite caption under each spell in the Choosing dossier. */
+.es-ability-copy small.es-ability-kind {
+  color: #c9a54a;
+  font-size: 0.47rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Two more axes on top of the damage type. First: whose health is falling.
+   Numbers over your own team read rose/red, numbers over the enemy stay
+   bone-white or arcane cyan, so a wave trading blows is legible at a glance.
+   Second: who dealt it. An Entity's hit is 18px and bright; minion, creep and
+   tower chip is 12px and muted, so the fight that matters is never confused
+   with the wave. Buffs (heal, shield, mana) keep their own palette and take
+   neither class. */
+.combat-text.from-champion {
+  font-size: 18px;
+}
+
+.combat-text.from-minion {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.combat-text.from-minion.tone-attack {
+  color: #cfc5ae;
+}
+
+.combat-text.from-minion.tone-ability {
+  color: #86c4d6;
+}
+
+/* Ally-side losses: warm red family, whichever Entity hit them. */
+.combat-text.side-ally.tone-attack {
+  color: #ff9d84;
+}
+
+.combat-text.side-ally.tone-ability {
+  color: #ff7d7d;
+}
+
+.combat-text.side-ally.from-champion {
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.95),
+    0 0 10px rgba(255, 70, 60, 0.5);
+}
+
+/* Enemy-side champion hits stay bright cream: this is your damage landing. */
+.combat-text.side-enemy.from-champion.tone-attack {
+  color: #fff4d4;
+}
+
+/* Keep the heavier special cases heavier than the champion size bump. */
+.combat-text.tone-true.from-champion {
+  font-size: 21px;
+}
+
+.combat-text.tone-crit.from-champion {
+  font-size: 22px;
+}
+
+@media (pointer: coarse) {
+  .combat-text.from-champion {
+    font-size: 20px;
+  }
+  .combat-text.from-minion {
+    font-size: 13px;
+  }
+  .combat-text.tone-true.from-champion {
+    font-size: 23px;
+  }
+  .combat-text.tone-crit.from-champion {
+    font-size: 24px;
+  }
+}
+
+/* -------------------------------------------- arena server presence (Oracle) */
+/* One line in the lobby footer: the gameplay server on the Oracle box is
+   reachable, checking, or down. The tooltip carries the socket it dialled. */
+.lobby-net {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.lobby-net .net-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #5b6b7b;
+}
+
+.lobby-net .net-dot.online {
+  background: #4ade80;
+  box-shadow: 0 0 8px rgba(74, 222, 128, 0.7);
+}
+
+.lobby-net .net-dot.checking {
+  background: #f2a900;
+  animation: net-pulse 1.2s ease-in-out infinite;
+}
+
+.lobby-net .net-dot.offline {
+  background: #f87171;
+}
+
+@keyframes net-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}

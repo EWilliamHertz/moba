@@ -1,0 +1,12 @@
+node_modules
+dist
+server/node_modules
+.env
+.env.local
+env.local
+work/
+audio-source/
+firebase-debug.log
+message*.txt
+IMG_*.jpeg
+IMG_*.png
