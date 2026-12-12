@@ -54,7 +54,7 @@ import { EntryGate, type Session } from "./ui/EntryGate";
 import { GlimmerMark } from "./ui/GlimmerMark";
 import { LobbyView } from "./ui/LobbyView";
 import { EntitySelect } from "./ui/EntitySelect";
-import { EntityArt } from "./ui/entityArt";
+import { EntityArt, preloadEntityArt } from "./ui/entityArt";
 import { Shop } from "./ui/Shop";
 import { Tutorial } from "./ui/Tutorial";
 import { Keybindings } from "./ui/Keybindings";
@@ -1396,6 +1396,11 @@ export default function App() {
   useEffect(() => {
     configureSfx(settings.sfx, settings.sfxVolume);
   }, [settings.sfx, settings.sfxVolume]);
+
+  // Warm the eight portraits while the gate and the lobby are on screen.
+  useEffect(() => {
+    preloadEntityArt();
+  }, []);
 
   useEffect(() => {
     // The gate has no session yet, so it keeps the lobby rotation: music is

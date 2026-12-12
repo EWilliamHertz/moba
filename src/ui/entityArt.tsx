@@ -12,6 +12,27 @@ export const ENTITY_ART: Record<EntityId, string> = {
   "void-stalker": "/images/entities/void-stalker.webp",
 };
 
+let artWarm: Promise<void> | null = null;
+
+/**
+ * Fetch every portrait once, in the background. The Choosing then paints from
+ * the cache instead of showing eight empty tiles while they download.
+ */
+export function preloadEntityArt(): void {
+  if (artWarm) return;
+  artWarm = Promise.all(
+    Object.values(ENTITY_ART).map(
+      (src) =>
+        new Promise<void>((resolve) => {
+          const img = new Image();
+          img.onload = () => resolve();
+          img.onerror = () => resolve();
+          img.src = src;
+        }),
+    ),
+  ).then(() => undefined);
+}
+
 /**
  * Backup art for the four new Entities: the 3D turnaround renders their rigs
  * were built from. They only show if the painted file is missing.
