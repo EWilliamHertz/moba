@@ -260,7 +260,9 @@ export function EntitySelect({
           </p>
         </div>
         <div className="es-ready">
-          <span className="es-hint">1–4 choose · Enter ready · Esc lobby</span>
+          <span className="es-hint">
+            1–{ENTITY_LIST.length} choose · Enter ready · Esc lobby
+          </span>
           <button className="cta es-ready-button" onClick={prepare} disabled={Boolean(locked)}>
             <b>{locked ? "Locked in" : "Ready"}</b>
             <small>{locked ? ENTITIES[locked].name : `Lock in ${def.name}`}</small>

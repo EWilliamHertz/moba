@@ -608,20 +608,21 @@ The P0 list that stood here is finished: the typing guard, the name tests, the
 display-name removal, the resonance registry, the two-step gate, the account
 lookup, `BOT_ROSTER`, the audio buses with SFX, and the GLB loader all ship.
 
-What is next, in order:
+All ten ship as of December 2026: chat lives in Firestore, the README facts
+match the code, the portrait archive left `public/`, presence is real, the
+`firestore` block is in `firebase.json`, three.js is its own chunk, the model
+preload runs before the lane, the GLBs are cached for a year, touch has pinch
+zoom and a two-finger pan with a visible Cancel, and CI runs on every push.
 
-1. Move friend chat into Firestore with `onSnapshot`, so a thread follows the
-   account instead of the device.
-2. Fix the facts in `README.md` (test count, track format, art and models, the
-   items, the registry, the file layout).
-3. Drop the 25 MB portrait archive from `public/`, which takes it out of `dist`.
-4. Replace the hard-coded online dot with real presence, or remove it.
-5. Add the `firestore` block to `firebase.json` and ignore `.firebase/`.
-6. Split three.js into its own chunk so the first download is not 1.5 MB.
-7. Call `preloadEntityModels` before the lane renders, or delete the helper.
-8. Cache the GLB files for a year on the host, as the MP3s already are.
-9. Add touch camera controls (pinch zoom, two-finger pan, a visible cancel).
-10. Add CI (`npm ci`, `npm test`, `npm run build`) on every push.
+What is left, in order:
+
+1. Deploy `firestore.rules` and `hosting` to `glimmermoba`. A current
+   `FIREBASE_TOKEN` is the only blocker.
+2. Test the rules in the Firestore emulator: chats, blocks, `lastSeen`, and the
+   `request.time` checks.
+3. Rig and animate the four new Entity models with Rodin, then replace the
+   provisional art with the finished renders.
+4. Redraw the four original portraits at card size, as the new four now are.
 
 ---
 

@@ -15,7 +15,7 @@ const STEPS: Step[] = [
     title: "Walk the road",
     body:
       "Click or right-click anywhere on the ground to move. Your Entity walks there and stops. On a tablet, tap the ground.",
-    tip: "Space recentres the camera on you. Wheel or a two-finger pinch zooms, and pushing the pointer against a screen edge pans.",
+    tip: "Space recentres the camera on you. Wheel or a two-finger pinch zooms. Pushing the pointer against a screen edge pans, and on a tablet a two-finger drag pans too.",
   },
   {
     title: "Follow the minions",

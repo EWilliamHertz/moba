@@ -13,9 +13,8 @@ export const ENTITY_ART: Record<EntityId, string> = {
 };
 
 /**
- * Interim art for the four new Entities: the 3D turnaround renders their rigs
- * were built from. They are not painted splash art, but they keep the roster
- * readable until the Flow portraits land at the ENTITY_ART paths above.
+ * Backup art for the four new Entities: the 3D turnaround renders their rigs
+ * were built from. They only show if the painted file is missing.
  */
 const ENTITY_ART_FALLBACK: Partial<Record<EntityId, string>> = {
   "solari-legionnaire": "/images/entities/3d/solari-legionnaire-3d-ref.jpg",

@@ -5163,6 +5163,15 @@ button {
   }
   .es-body {
     grid-template-columns: 1fr;
+    /* One column of auto rows in a fixed-height grid shrank the roster row to a
+       sliver. Size each row to its content, and let the overlay scroll when the
+       stack is taller than the phone. */
+    grid-auto-rows: min-content;
+    align-content: start;
+    flex: none;
+  }
+  .es-stage {
+    min-height: 200px;
   }
   .es-roster {
     flex-direction: row;
@@ -5172,8 +5181,11 @@ button {
   .es-roster-label {
     display: none;
   }
+  /* In the row layout the stretched cross axis wins over `aspect-ratio`, so
+     the tiles collapsed to a line. A fixed square keeps them readable. */
   .es-portrait {
     width: 62px;
+    height: 62px;
   }
   .es-random .es-portrait-name {
     font-size: 0.42rem;

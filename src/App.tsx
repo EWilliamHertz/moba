@@ -1427,17 +1427,23 @@ export default function App() {
   }, [phase, pauseUntil]);
 
   // Touch: a tap still arrives as a click, but a tablet has no wheel and no
-  // right-click. Two pointers pinch the camera zoom, and the Cancel button in
-  // the HUD is the touch answer to right-click while a spell is armed.
+  // right-click. Two pointers pinch the camera zoom and drag the view, and the
+  // Cancel button in the HUD is the touch answer to right-click while a spell
+  // is armed.
   const touchRef = useRef(new Map<number, { x: number; y: number }>());
-  const pinchRef = useRef<{ dist: number; zoom: number } | null>(null);
+  const pinchRef = useRef<{ dist: number; zoom: number; cx: number; cy: number } | null>(null);
 
   const onCanvasPointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     if (event.pointerType !== "touch") return;
     touchRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
     if (touchRef.current.size === 2) {
       const [a, b] = [...touchRef.current.values()];
-      pinchRef.current = { dist: Math.hypot(a.x - b.x, a.y - b.y), zoom: zoomRef.current };
+      pinchRef.current = {
+        dist: Math.hypot(a.x - b.x, a.y - b.y),
+        zoom: zoomRef.current,
+        cx: (a.x + b.x) / 2,
+        cy: (a.y + b.y) / 2,
+      };
     }
   };
 
@@ -1448,6 +1454,13 @@ export default function App() {
     if (!pinch || touchRef.current.size < 2) return;
     const [a, b] = [...touchRef.current.values()];
     const dist = Math.hypot(a.x - b.x, a.y - b.y);
+    // Both fingers travel together: that is a pan, so the map follows them.
+    const cx = (a.x + b.x) / 2;
+    const cy = (a.y + b.y) / 2;
+    const step = 0.055 / Math.max(0.6, zoomRef.current);
+    sceneRef.current?.panBy(-(cx - pinch.cx) * step, -(cy - pinch.cy) * step);
+    pinch.cx = cx;
+    pinch.cy = cy;
     if (pinch.dist < 8) return;
     const next = pinch.zoom * (dist / pinch.dist);
     zoomRef.current = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, next));

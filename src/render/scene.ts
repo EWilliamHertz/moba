@@ -1060,6 +1060,16 @@ export class SceneView {
     this.panOffset.y = Math.max(-18, Math.min(18, this.panOffset.y));
   }
 
+  /**
+   * A two-finger drag moves the view by a world step. Touch screens have no
+   * screen edge to lean on, so the fingers do the panning themselves.
+   */
+  panBy(dx: number, dz: number): void {
+    this.panOffset.x = Math.max(-30, Math.min(30, this.panOffset.x + dx));
+    this.panOffset.y = Math.max(-18, Math.min(18, this.panOffset.y + dz));
+    this.edgeHold.set(0, 0);
+  }
+
   recenter(): void {
     this.panOffset.set(0, 0);
     this.edgeHold.set(0, 0);
