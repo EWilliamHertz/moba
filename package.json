@@ -11,7 +11,8 @@
     "dev": "node scripts/here.mjs dev",
     "build": "node scripts/here.mjs build",
     "preview": "node scripts/here.mjs preview",
-    "test": "node scripts/here.mjs test"
+    "test": "node scripts/here.mjs test",
+    "deploy:firebase": "node scripts/firebase-deploy.mjs"
   },
   "dependencies": {
     "firebase": "^11.2.0",

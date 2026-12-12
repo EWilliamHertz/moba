@@ -614,15 +614,16 @@ match the code, the portrait archive left `public/`, presence is real, the
 preload runs before the lane, the GLBs are cached for a year, touch has pinch
 zoom and a two-finger pan with a visible Cancel, and CI runs on every push.
 
+Done since: `npm run deploy:firebase` ships `hosting` and `firestore.rules` to
+`glimmermoba.web.app` with the service account key, so the 401 blocker is gone.
+
 What is left, in order:
 
-1. Deploy `firestore.rules` and `hosting` to `glimmermoba`. A current
-   `FIREBASE_TOKEN` is the only blocker.
-2. Test the rules in the Firestore emulator: chats, blocks, `lastSeen`, and the
+1. Test the rules in the Firestore emulator: chats, blocks, `lastSeen`, and the
    `request.time` checks.
-3. Rig and animate the four new Entity models with Rodin, then replace the
+2. Rig and animate the four new Entity models with Rodin, then replace the
    provisional art with the finished renders.
-4. Redraw the four original portraits at card size, as the new four now are.
+3. Redraw the four original portraits at card size, as the new four now are.
 
 ---
 
